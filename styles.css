@@ -1,0 +1,144 @@
+:root {
+color-scheme: light dark;
+
+--background: #f5f5f7;
+--card: #ffffff;
+--text: #1d1d1f;
+--secondary: #6e6e73;
+--accent: #007aff;
+--border: rgba(0, 0, 0, 0.08);
+
+}
+
+@media (prefers-color-scheme: dark) {
+:root {
+–background: #000000;
+–card: #1c1c1e;
+–text: #ffffff;
+–secondary: #8e8e93;
+–accent: #0a84ff;
+–border: rgba(255, 255, 255, 0.08);
+}
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    }
+
+body {
+background: var(–background);
+color: var(–text);
+font-family: -apple-system, BlinkMacSystemFont, “SF Pro Display”,
+“Helvetica Neue”, sans-serif;
+line-height: 1.6;
+}
+
+.container {
+max-width: 760px;
+margin: 0 auto;
+padding: 48px 20px 80px;
+}
+
+.hero {
+text-align: center;
+margin-bottom: 48px;
+}
+
+.icon {
+width: 120px;
+height: 120px;
+border-radius: 28px;
+margin-bottom: 24px;
+box-shadow: 0 12px 32px rgba(0,0,0,0.12);
+}
+
+h1 {
+font-size: 42px;
+font-weight: 700;
+margin-bottom: 12px;
+}
+
+.subtitle {
+color: var(–secondary);
+font-size: 20px;
+max-width: 600px;
+margin: 0 auto;
+}
+
+.card {
+background: var(–card);
+border: 1px solid var(–border);
+border-radius: 20px;
+padding: 28px;
+margin-bottom: 24px;
+}
+
+.card h2 {
+margin-bottom: 16px;
+font-size: 24px;
+}
+
+.card p {
+color: var(–secondary);
+}
+
+ul {
+list-style: none;
+}
+
+li {
+margin: 12px 0;
+font-size: 17px;
+}
+
+.button {
+display: inline-block;
+margin-top: 18px;
+background: var(–accent);
+color: white;
+text-decoration: none;
+padding: 12px 20px;
+border-radius: 12px;
+font-weight: 600;
+transition: opacity .2s ease;
+}
+
+.button:hover {
+opacity: .9;
+}
+
+.button.secondary {
+background: transparent;
+color: var(–accent);
+border: 1px solid var(–accent);
+}
+
+footer {
+margin-top: 48px;
+text-align: center;
+color: var(–secondary);
+font-size: 14px;
+}
+
+@media (max-width: 600px) {
+
+.container {
+    padding: 32px 16px 60px;
+}
+h1 {
+    font-size: 34px;
+}
+.subtitle {
+    font-size: 18px;
+}
+.icon {
+    width: 96px;
+    height: 96px;
+}
+.card {
+    padding: 22px;
+}
+
+}

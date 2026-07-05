@@ -56,4 +56,41 @@ struct WorkTimeCalculatorTests {
         #expect(workedTime == 63 * 60)
     }
 
+    @Test func balanceAdjustedLeaveTimeUsesPositiveBalanceToLeaveEarlier() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        let checkIn = try #require(calendar.date(from: DateComponents(hour: 8, minute: 30)))
+        let expectedLeaveTime = try #require(calendar.date(from: DateComponents(hour: 16, minute: 15)))
+
+        let leaveTime = calculator.balanceAdjustedLeaveTime(
+            checkIn: checkIn,
+            monthlyBalance: 60 * 60
+        )
+
+        #expect(leaveTime == expectedLeaveTime)
+    }
+
+    @Test func balanceAdjustedLeaveTimeUsesNegativeBalanceToLeaveLater() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        let checkIn = try #require(calendar.date(from: DateComponents(hour: 8, minute: 30)))
+        let expectedLeaveTime = try #require(calendar.date(from: DateComponents(hour: 17, minute: 45)))
+
+        let leaveTime = calculator.balanceAdjustedLeaveTime(
+            checkIn: checkIn,
+            monthlyBalance: -(30 * 60)
+        )
+
+        #expect(leaveTime == expectedLeaveTime)
+    }
+
+    @Test func balanceAdjustedLeaveTimeIsHiddenForZeroBalance() throws {
+        let checkIn = Date(timeIntervalSinceReferenceDate: 0)
+
+        let leaveTime = calculator.balanceAdjustedLeaveTime(
+            checkIn: checkIn,
+            monthlyBalance: 0
+        )
+
+        #expect(leaveTime == nil)
+    }
+
 }

@@ -42,8 +42,11 @@ final class WorkDayService {
         return workDay
     }
 
-    func checkOut(at checkOutDate: Date, for date: Date) throws -> WorkDay {
-        let workDay = try workDay(for: date)
+    func checkOut(at checkOutDate: Date, for date: Date) throws -> WorkDay? {
+        guard let workDay = try repository.workDay(for: date), workDay.checkIn != nil else {
+            return nil
+        }
+
         workDay.checkOut = checkOutDate
         workDay.updatedAt = Date.now
         try repository.save()
@@ -76,6 +79,15 @@ final class WorkDayService {
         workDay.updatedAt = Date.now
         try repository.save()
         return workDay
+    }
+
+    func deleteWorkDay(for date: Date) throws {
+        guard let workDay = try repository.workDay(for: date) else {
+            return
+        }
+
+        repository.delete(workDay)
+        try repository.save()
     }
 
     private func normalizedCheckOut(checkIn: Date?, checkOut: Date?) -> Date? {

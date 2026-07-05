@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import WidgetKit
 
 @MainActor
 @Observable
@@ -49,6 +50,7 @@ final class SettingsViewModel {
         appLanguage = language
         settingsStore.setAppLanguage(language)
         refreshFormatterLocale()
+        WidgetCenter.shared.reloadTimelines(ofKind: WorkBalanceWidgetKind.today)
     }
 
     private func clamped(_ value: Int, minimum: Int, maximum: Int) -> Int {

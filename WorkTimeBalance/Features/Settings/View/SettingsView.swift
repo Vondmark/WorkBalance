@@ -1,7 +1,13 @@
 import SwiftUI
 
 struct SettingsView: View {
+    let onAppLanguageChanged: (AppLanguage) -> Void
+
     @State private var viewModel = SettingsViewModel()
+
+    init(onAppLanguageChanged: @escaping (AppLanguage) -> Void = { _ in }) {
+        self.onAppLanguageChanged = onAppLanguageChanged
+    }
 
     var body: some View {
         NavigationStack {
@@ -10,7 +16,10 @@ struct SettingsView: View {
                     Picker(
                         selection: Binding(
                             get: { viewModel.appLanguage },
-                            set: { viewModel.updateAppLanguage($0) }
+                            set: { language in
+                                viewModel.updateAppLanguage(language)
+                                onAppLanguageChanged(language)
+                            }
                         )
                     ) {
                         ForEach(AppLanguage.allCases) { language in

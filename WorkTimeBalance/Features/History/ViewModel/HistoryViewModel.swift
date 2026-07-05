@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SwiftData
+import WidgetKit
 
 struct HistoryWorkDayRow: Identifiable, Hashable {
     let id: PersistentIdentifier
@@ -142,12 +143,7 @@ final class HistoryViewModel {
 
     func saveEditedWorkDay(modelContext: ModelContext) {
         do {
-            let repository = WorkDayRepository(modelContext: modelContext, calendar: calendar)
-            let service = WorkDayService(
-                repository: repository,
-                calendar: calendar,
-                defaultLunchBreakDuration: settingsStore.defaultLunchBreakDuration
-            )
+            let service = makeWorkDayService(modelContext: modelContext)
             _ = try service.updateWorkDay(
                 for: draftDate,
                 checkIn: mergedDate(day: draftDate, time: draftCheckIn),
@@ -156,10 +152,36 @@ final class HistoryViewModel {
             )
             isEditingWorkDay = false
             loadCurrentMonth(modelContext: modelContext)
+            reloadTodayWidget()
             lastPersistenceError = nil
         } catch {
             lastPersistenceError = error
         }
+    }
+
+    func deleteWorkDays(at offsets: IndexSet, modelContext: ModelContext) -> Bool {
+        do {
+            let service = makeWorkDayService(modelContext: modelContext)
+            for offset in offsets {
+                try service.deleteWorkDay(for: rows[offset].day)
+            }
+            loadCurrentMonth(modelContext: modelContext)
+            reloadTodayWidget()
+            lastPersistenceError = nil
+            return true
+        } catch {
+            lastPersistenceError = error
+            return false
+        }
+    }
+
+    private func makeWorkDayService(modelContext: ModelContext) -> WorkDayService {
+        let repository = WorkDayRepository(modelContext: modelContext, calendar: calendar)
+        return WorkDayService(
+            repository: repository,
+            calendar: calendar,
+            defaultLunchBreakDuration: settingsStore.defaultLunchBreakDuration
+        )
     }
 
     private func configureEditor(for workDay: WorkDay?, fallbackDate: Date, canEditDate: Bool) {
@@ -282,6 +304,10 @@ final class HistoryViewModel {
         monthFormatter.locale = locale
         dateFormatter.locale = locale
         timeFormatter.locale = locale
+    }
+
+    private func reloadTodayWidget() {
+        WidgetCenter.shared.reloadTimelines(ofKind: WorkBalanceWidgetKind.today)
     }
 
     private func formattedSignedDuration(_ duration: TimeInterval) -> String {

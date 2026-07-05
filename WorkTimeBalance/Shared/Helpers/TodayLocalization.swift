@@ -53,6 +53,7 @@ enum TodayLocalization {
         static let workedTime: LocalizedStringKey = "today.workedTime"
         static let remainingTime: LocalizedStringKey = "today.remainingTime"
         static let recommendedLeaveTime: LocalizedStringKey = "today.recommendedLeaveTime"
+        static let balanceAdjustedLeaveTime: LocalizedStringKey = "today.balanceAdjustedLeaveTime"
         static let monthlyBalance: LocalizedStringKey = "today.monthlyBalance"
         static let lunchBreak: LocalizedStringKey = "today.lunchBreak"
         static let standardWorkday: LocalizedStringKey = "today.standardWorkday"
@@ -62,6 +63,7 @@ enum TodayLocalization {
 
         enum Edit {
             static let title: LocalizedStringKey = "today.edit.title"
+            static let deleteDay: LocalizedStringKey = "today.edit.deleteDay"
         }
 
         enum Actions {

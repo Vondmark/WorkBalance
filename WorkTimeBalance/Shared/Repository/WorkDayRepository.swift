@@ -45,6 +45,10 @@ final class WorkDayRepository {
         return workDay
     }
 
+    func delete(_ workDay: WorkDay) {
+        modelContext.delete(workDay)
+    }
+
     func save() throws {
         try modelContext.save()
     }

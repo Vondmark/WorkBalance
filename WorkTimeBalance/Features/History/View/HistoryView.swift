@@ -6,8 +6,16 @@ import AppKit
 #endif
 
 struct HistoryView: View {
+    let refreshRequestID: UUID?
+    let onWorkDaysChanged: () -> Void
+
     @Environment(\.modelContext) private var modelContext
     @State private var viewModel = HistoryViewModel()
+
+    init(refreshRequestID: UUID? = nil, onWorkDaysChanged: @escaping () -> Void = {}) {
+        self.refreshRequestID = refreshRequestID
+        self.onWorkDaysChanged = onWorkDaysChanged
+    }
 
     var body: some View {
         NavigationStack {
@@ -33,6 +41,11 @@ struct HistoryView: View {
                             }
                             .buttonStyle(.plain)
                         }
+                        .onDelete { offsets in
+                            if viewModel.deleteWorkDays(at: offsets, modelContext: modelContext) {
+                                onWorkDaysChanged()
+                            }
+                        }
                     }
                 } header: {
                     Text(TodayLocalization.History.workdaysSection)
@@ -53,8 +66,19 @@ struct HistoryView: View {
             .onAppear {
                 viewModel.loadCurrentMonth(modelContext: modelContext)
             }
+            .onChange(of: refreshRequestID) { _, requestID in
+                guard requestID != nil else {
+                    return
+                }
+
+                viewModel.loadCurrentMonth(modelContext: modelContext)
+            }
             .sheet(isPresented: $viewModel.isEditingWorkDay) {
-                HistoryWorkDayEditorView(viewModel: viewModel, modelContext: modelContext)
+                HistoryWorkDayEditorView(
+                    viewModel: viewModel,
+                    modelContext: modelContext,
+                    onSaved: onWorkDaysChanged
+                )
             }
         }
     }
@@ -97,6 +121,7 @@ private extension View {
 private struct HistoryWorkDayEditorView: View {
     @Bindable var viewModel: HistoryViewModel
     let modelContext: ModelContext
+    let onSaved: () -> Void
 
     var body: some View {
         NavigationStack {
@@ -114,6 +139,9 @@ private struct HistoryWorkDayEditorView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
                         viewModel.saveEditedWorkDay(modelContext: modelContext)
+                        if viewModel.lastPersistenceError == nil {
+                            onSaved()
+                        }
                     } label: {
                         Text(TodayLocalization.Common.save)
                     }

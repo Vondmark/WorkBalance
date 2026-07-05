@@ -7,12 +7,20 @@ import AppKit
 
 struct TodayView: View {
     let editRequestID: UUID?
+    let refreshRequestID: UUID?
+    let onWorkDayChanged: () -> Void
 
     @Environment(\.modelContext) private var modelContext
     @State private var viewModel = TodayViewModel()
 
-    init(editRequestID: UUID? = nil) {
+    init(
+        editRequestID: UUID? = nil,
+        refreshRequestID: UUID? = nil,
+        onWorkDayChanged: @escaping () -> Void = {}
+    ) {
         self.editRequestID = editRequestID
+        self.refreshRequestID = refreshRequestID
+        self.onWorkDayChanged = onWorkDayChanged
     }
 
     var body: some View {
@@ -43,7 +51,11 @@ struct TodayView: View {
                 primaryActionBar
             }
             .sheet(isPresented: $viewModel.isEditingToday) {
-                TodayEditSheet(viewModel: viewModel, modelContext: modelContext)
+                TodayEditSheet(
+                    viewModel: viewModel,
+                    modelContext: modelContext,
+                    onSaved: notifyWorkDayChangedIfNeeded
+                )
             }
             .onAppear {
                 viewModel.loadToday(modelContext: modelContext)
@@ -55,6 +67,13 @@ struct TodayView: View {
 
                 viewModel.loadToday(modelContext: modelContext)
                 viewModel.beginEditingToday()
+            }
+            .onChange(of: refreshRequestID) { _, requestID in
+                guard requestID != nil else {
+                    return
+                }
+
+                viewModel.loadToday(modelContext: modelContext)
             }
             .task {
                 while !Task.isCancelled {
@@ -121,12 +140,22 @@ struct TodayView: View {
                 }
                 .buttonStyle(.plain)
 
+                if let balanceAdjustedLeaveTime = viewModel.balanceAdjustedLeaveTimeText {
+                    Divider()
+
+                    TodayValueRow(
+                        title: TodayLocalization.Today.balanceAdjustedLeaveTime,
+                        value: balanceAdjustedLeaveTime,
+                        systemImage: "plusminus.circle"
+                    )
+                }
+
                 Divider()
 
                 TodayValueRow(
                     title: TodayLocalization.Today.recommendedLeaveTime,
                     value: viewModel.recommendedLeaveTimeText,
-                    systemImage: "figure.walk.departure"
+                    isHighlighted: true
                 )
             }
         }
@@ -188,6 +217,7 @@ struct TodayView: View {
             if viewModel.canUndoCheckOut {
                 Button {
                     viewModel.undoCheckOut(modelContext: modelContext)
+                    notifyWorkDayChangedIfNeeded()
                 } label: {
                     TodayActionButtonLabel(
                         title: TodayLocalization.Today.Actions.undoCheckOut,
@@ -205,6 +235,13 @@ struct TodayView: View {
             viewModel.checkInNow(modelContext: modelContext)
         case .checkOut:
             viewModel.checkOutNow(modelContext: modelContext)
+        }
+        notifyWorkDayChangedIfNeeded()
+    }
+
+    private func notifyWorkDayChangedIfNeeded() {
+        if viewModel.lastPersistenceError == nil {
+            onWorkDayChanged()
         }
     }
 
@@ -247,6 +284,7 @@ private struct TodayActionButtonLabel: View {
 private struct TodayEditSheet: View {
     @Bindable var viewModel: TodayViewModel
     let modelContext: ModelContext
+    let onSaved: () -> Void
 
     var body: some View {
         NavigationStack {
@@ -268,6 +306,19 @@ private struct TodayEditSheet: View {
                         Text(TodayLocalization.Today.checkOutTime)
                     }
                 }
+
+                if viewModel.canDeleteToday {
+                    Section {
+                        Button(role: .destructive) {
+                            viewModel.deleteToday(modelContext: modelContext)
+                            if viewModel.lastPersistenceError == nil {
+                                onSaved()
+                            }
+                        } label: {
+                            Text(TodayLocalization.Today.Edit.deleteDay)
+                        }
+                    }
+                }
             }
             .navigationTitle(TodayLocalization.Today.Edit.title)
             .toolbar {
@@ -282,6 +333,9 @@ private struct TodayEditSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button {
                         viewModel.saveEditedToday(modelContext: modelContext)
+                        if viewModel.lastPersistenceError == nil {
+                            onSaved()
+                        }
                     } label: {
                         Text(TodayLocalization.Common.save)
                     }
@@ -319,23 +373,28 @@ private struct TodayCard<Content: View>: View {
 private struct TodayValueRow: View {
     let title: LocalizedStringKey
     let value: String?
-    let systemImage: String
+    var systemImage: String? = nil
     var showsEditIndicator = false
+    var isHighlighted = false
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Image(systemName: systemImage)
-                .foregroundStyle(.secondary)
-                .frame(width: 24)
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .foregroundStyle(isHighlighted ? Color.accentColor : Color.secondary)
+                    .frame(width: 24)
+            }
 
             Text(title)
-                .foregroundStyle(.secondary)
+                .fontWeight(isHighlighted ? .semibold : .regular)
+                .foregroundStyle(isHighlighted ? Color.primary : Color.secondary)
 
             Spacer(minLength: 12)
 
             HStack(spacing: 6) {
                 valueText
-                    .fontWeight(.semibold)
+                    .fontWeight(isHighlighted ? .bold : .semibold)
+                    .foregroundStyle(isHighlighted ? Color.accentColor : Color.primary)
                     .multilineTextAlignment(.trailing)
 
                 if showsEditIndicator {
@@ -346,6 +405,13 @@ private struct TodayValueRow: View {
             }
         }
         .font(.body)
+        .padding(isHighlighted ? 12 : 0)
+        .background {
+            if isHighlighted {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.accentColor.opacity(0.12))
+            }
+        }
     }
 
     @ViewBuilder
@@ -358,7 +424,63 @@ private struct TodayValueRow: View {
     }
 }
 
-#Preview {
+@MainActor
+private enum TodayViewPreviewData {
+    static func checkedInContainer() -> ModelContainer {
+        makeContainer(includeCheckOut: false)
+    }
+
+    static func checkedOutContainer() -> ModelContainer {
+        makeContainer(includeCheckOut: true)
+    }
+
+    private static func makeContainer(includeCheckOut: Bool) -> ModelContainer {
+        let schema = Schema([WorkDay.self])
+        let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
+        let container = try! ModelContainer(for: schema, configurations: [configuration])
+        seed(container: container, includeCheckOut: includeCheckOut)
+        return container
+    }
+
+    private static func seed(container: ModelContainer, includeCheckOut: Bool) {
+        let calendar = Calendar.current
+        let now = Date()
+        let today = calendar.startOfDay(for: now)
+        let checkIn = now.addingTimeInterval(-2 * 60 * 60)
+        let checkOut = includeCheckOut ? checkIn.addingTimeInterval(9.5 * 60 * 60) : nil
+
+        container.mainContext.insert(
+            WorkDay(
+                day: today,
+                checkIn: checkIn,
+                checkOut: checkOut,
+                lunchBreakDuration: 45 * 60
+            )
+        )
+
+        if let previousDay = calendar.date(byAdding: .day, value: -1, to: today),
+           let previousCheckIn = calendar.date(bySettingHour: 8, minute: 30, second: 0, of: previousDay),
+           let previousCheckOut = calendar.date(bySettingHour: 18, minute: 0, second: 0, of: previousDay) {
+            container.mainContext.insert(
+                WorkDay(
+                    day: previousDay,
+                    checkIn: previousCheckIn,
+                    checkOut: previousCheckOut,
+                    lunchBreakDuration: 45 * 60
+                )
+            )
+        }
+
+        try? container.mainContext.save()
+    }
+}
+
+#Preview("Checked In") {
     TodayView()
-        .modelContainer(for: WorkDay.self, inMemory: true)
+        .modelContainer(TodayViewPreviewData.checkedInContainer())
+}
+
+#Preview("Checked Out") {
+    TodayView()
+        .modelContainer(TodayViewPreviewData.checkedOutContainer())
 }

@@ -98,6 +98,22 @@
         }
       }
     },
+    "intent.checkOut.requiresCheckIn" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check in before checking out."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Спочатку почніть роботу."
+          }
+        }
+      }
+    },
     "intent.checkOut.success" : {
       "localizations" : {
         "en" : {
@@ -339,6 +355,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Баланс"
+          }
+        }
+      }
+    },
+    "widget.recommendedLeaveTime" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Піти"
           }
         }
       }

@@ -15,10 +15,15 @@ struct ContentView: View {
 
     @State private var selectedTab = WorkBalanceTab.today
     @State private var editTodayRequestID: UUID?
+    @State private var workDaysRefreshRequestID: UUID?
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            TodayView(editRequestID: editTodayRequestID)
+            TodayView(
+                editRequestID: editTodayRequestID,
+                refreshRequestID: workDaysRefreshRequestID,
+                onWorkDayChanged: refreshWorkDays
+            )
                 .tabItem {
                     Label {
                         Text(TodayLocalization.Today.title)
@@ -28,7 +33,10 @@ struct ContentView: View {
                 }
                 .tag(WorkBalanceTab.today)
 
-            HistoryView()
+            HistoryView(
+                refreshRequestID: workDaysRefreshRequestID,
+                onWorkDaysChanged: refreshWorkDays
+            )
                 .tabItem {
                     Label {
                         Text(TodayLocalization.History.title)
@@ -38,7 +46,7 @@ struct ContentView: View {
                 }
                 .tag(WorkBalanceTab.history)
 
-            SettingsView()
+            SettingsView(onAppLanguageChanged: updateAppLanguage)
                 .tabItem {
                     Label {
                         Text(TodayLocalization.Settings.title)
@@ -49,6 +57,9 @@ struct ContentView: View {
                 .tag(WorkBalanceTab.settings)
         }
         .environment(\.locale, appLanguage.locale ?? .current)
+        .onChange(of: appLanguageRawValue) { _, _ in
+            refreshWorkDays()
+        }
         .onOpenURL { url in
             guard url.scheme == "worktimebalance", url.host == "today", url.path == "/edit" else {
                 return
@@ -61,6 +72,15 @@ struct ContentView: View {
 
     private var appLanguage: AppLanguage {
         AppLanguage(rawValue: appLanguageRawValue) ?? .system
+    }
+
+    private func updateAppLanguage(_ language: AppLanguage) {
+        appLanguageRawValue = language.rawValue
+        refreshWorkDays()
+    }
+
+    private func refreshWorkDays() {
+        workDaysRefreshRequestID = UUID()
     }
 }
 

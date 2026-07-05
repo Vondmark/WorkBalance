@@ -109,8 +109,20 @@ final class TodayViewModel {
         formattedTime(recommendedLeaveTime)
     }
 
+    var balanceAdjustedLeaveTimeText: String? {
+        guard status == .checkedIn else {
+            return nil
+        }
+
+        return formattedTime(balanceAdjustedLeaveTime)
+    }
+
     var canUndoCheckOut: Bool {
         checkOut != nil
+    }
+
+    var canDeleteToday: Bool {
+        checkIn != nil
     }
 
     var primaryAction: TodayPrimaryAction? {
@@ -222,6 +234,23 @@ final class TodayViewModel {
             apply(workDay)
             currentMonthlyBalance = try monthlyBalance(modelContext: modelContext)
             refreshCurrentTime()
+            reloadTodayWidget()
+            isEditingToday = false
+            lastPersistenceError = nil
+        } catch {
+            lastPersistenceError = error
+        }
+    }
+
+    func deleteToday(modelContext: ModelContext) {
+        do {
+            refreshSettings()
+            let service = makeWorkDayService(modelContext: modelContext)
+            try service.deleteWorkDay(for: dateProvider())
+            apply(nil)
+            currentMonthlyBalance = try monthlyBalance(modelContext: modelContext)
+            refreshCurrentTime()
+            reloadTodayWidget()
             isEditingToday = false
             lastPersistenceError = nil
         } catch {
@@ -320,6 +349,15 @@ final class TodayViewModel {
     private var recommendedLeaveTime: Date? {
         calculator.recommendedLeaveTime(
             checkIn: checkIn,
+            lunchBreakDuration: lunchBreakDuration,
+            standardDuration: standardWorkdayDuration
+        )
+    }
+
+    private var balanceAdjustedLeaveTime: Date? {
+        calculator.balanceAdjustedLeaveTime(
+            checkIn: checkIn,
+            monthlyBalance: currentMonthlyBalance,
             lunchBreakDuration: lunchBreakDuration,
             standardDuration: standardWorkdayDuration
         )

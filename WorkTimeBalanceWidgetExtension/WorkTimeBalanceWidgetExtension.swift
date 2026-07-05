@@ -24,12 +24,29 @@ struct WorkBalanceWidgetEntry: TimelineEntry {
     let snapshot: WorkBalanceWidgetSnapshot
 
     static var placeholder: WorkBalanceWidgetEntry {
+        atWorkPreview
+    }
+
+    static var atWorkPreview: WorkBalanceWidgetEntry {
         WorkBalanceWidgetEntry(
             date: Date(),
             snapshot: WorkBalanceWidgetSnapshot(
                 statusKey: "widget.status.atWork",
                 monthlyBalanceText: "+0h 15m",
-                averageTimeAtWorkText: "8h 45m"
+                averageTimeAtWorkText: "8h 45m",
+                recommendedLeaveTimeText: "5:15 PM"
+            )
+        )
+    }
+
+    static var checkInPreview: WorkBalanceWidgetEntry {
+        WorkBalanceWidgetEntry(
+            date: Date(),
+            snapshot: WorkBalanceWidgetSnapshot(
+                statusKey: "widget.status.checkIn",
+                monthlyBalanceText: "+2h 41m",
+                averageTimeAtWorkText: "9h 38m",
+                recommendedLeaveTimeText: nil
             )
         )
     }
@@ -39,6 +56,7 @@ struct WorkBalanceWidgetSnapshot {
     let statusKey: String
     let monthlyBalanceText: String
     let averageTimeAtWorkText: String
+    let recommendedLeaveTimeText: String?
 }
 
 struct WorkTimeBalanceWidgetExtensionEntryView: View {
@@ -61,53 +79,140 @@ private struct SmallWorkBalanceWidgetView: View {
     let entry: WorkBalanceWidgetEntry
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: verticalSpacing) {
             Text(LocalizedStringKey(entry.snapshot.statusKey))
-                .font(.title3.weight(.semibold))
+                .font(titleFont)
                 .lineLimit(2)
-                .minimumScaleFactor(0.72)
+                .minimumScaleFactor(0.68)
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text("widget.monthlyBalance")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+            VStack(alignment: .leading, spacing: metricSpacing) {
+                metric(
+                    title: "widget.monthlyBalance",
+                    value: entry.snapshot.monthlyBalanceText,
+                    valueFont: metricValueFont
+                )
 
-                Text(entry.snapshot.monthlyBalanceText)
-                    .font(.headline.weight(.semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-
-            Spacer(minLength: 0)
-
-            HStack(spacing: 8) {
-                Button(intent: CheckInIntent()) {
-                    Image(systemName: "play.fill")
-                        .font(.headline.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: 38)
+                if let recommendedLeaveTimeText = entry.snapshot.recommendedLeaveTimeText {
+                    metric(
+                        title: "widget.recommendedLeaveTime",
+                        value: recommendedLeaveTimeText,
+                        valueFont: metricValueFont
+                    )
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.regular)
+            }
+            .layoutPriority(1)
+
+            Spacer(minLength: showsRecommendedLeaveTime ? 2 : 0)
+
+            HStack(spacing: buttonSpacing) {
+                Button(intent: CheckInIntent()) {
+                    SmallWidgetActionIcon(
+                        systemImage: "play.fill",
+                        size: actionButtonSize,
+                        isProminent: true
+                    )
+                }
+                .buttonStyle(.plain)
 
                 Button(intent: CheckOutIntent()) {
-                    Image(systemName: "stop.fill")
-                        .font(.headline.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: 38)
+                    SmallWidgetActionIcon(
+                        systemImage: "stop.fill",
+                        size: actionButtonSize
+                    )
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.regular)
+                .buttonStyle(.plain)
 
                 Link(destination: Self.editTodayURL) {
-                    Image(systemName: "pencil")
-                        .font(.headline.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: 38)
+                    SmallWidgetActionIcon(
+                        systemImage: "pencil",
+                        size: actionButtonSize
+                    )
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.regular)
+                .buttonStyle(.plain)
             }
         }
         .containerBackground(.fill.tertiary, for: .widget)
+    }
+
+    private var showsRecommendedLeaveTime: Bool {
+        entry.snapshot.recommendedLeaveTimeText != nil
+    }
+
+    private var titleFont: Font {
+        showsRecommendedLeaveTime ? .title3.weight(.semibold) : .title2.weight(.semibold)
+    }
+
+    private var metricValueFont: Font {
+        showsRecommendedLeaveTime ? .subheadline.weight(.semibold) : .headline.weight(.semibold)
+    }
+
+    private var verticalSpacing: CGFloat {
+        showsRecommendedLeaveTime ? 7 : 10
+    }
+
+    private var metricSpacing: CGFloat {
+        showsRecommendedLeaveTime ? 5 : 6
+    }
+
+    private var buttonSpacing: CGFloat {
+        showsRecommendedLeaveTime ? 8 : 10
+    }
+
+    private var actionButtonSize: CGFloat {
+        showsRecommendedLeaveTime ? 40 : 40
+    }
+
+    private func metric(title: LocalizedStringKey, value: String, valueFont: Font) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+
+            Text(value)
+                .font(valueFont)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+    }
+}
+
+private struct SmallWidgetActionIcon: View {
+    let systemImage: String
+    var size: CGFloat = 40
+    var isProminent = false
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(isProminent ? Color.white : Color.accentColor)
+            .frame(width: size, height: size)
+            .background {
+                Circle()
+                    .fill(isProminent ? Color.accentColor : Color.accentColor.opacity(0.14))
+            }
+            .contentShape(Circle())
+    }
+}
+
+private struct MediumWidgetActionLabel: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    var isProminent = false
+
+    var body: some View {
+        Label(title, systemImage: systemImage)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(isProminent ? Color.white : Color.accentColor)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .frame(maxWidth: .infinity, minHeight: 40)
+            .background {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(isProminent ? Color.accentColor : Color.accentColor.opacity(0.14))
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 
@@ -135,39 +240,41 @@ private struct MediumWorkBalanceWidgetView: View {
                         value: entry.snapshot.averageTimeAtWorkText
                     )
                 }
+
+                if let recommendedLeaveTimeText = entry.snapshot.recommendedLeaveTimeText {
+                    metric(
+                        title: "widget.recommendedLeaveTime",
+                        value: recommendedLeaveTimeText
+                    )
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            VStack(spacing: 8) {
+            VStack(spacing: 10) {
                 Button(intent: CheckInIntent()) {
-                    Label("widget.checkIn", systemImage: "play.fill")
-                        .font(.caption.weight(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                        .frame(maxWidth: .infinity, minHeight: 34)
+                    MediumWidgetActionLabel(
+                        title: "widget.checkIn",
+                        systemImage: "play.fill",
+                        isProminent: true
+                    )
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.regular)
+                .buttonStyle(.plain)
 
                 Button(intent: CheckOutIntent()) {
-                    Label("widget.checkOut", systemImage: "stop.fill")
-                        .font(.caption.weight(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                        .frame(maxWidth: .infinity, minHeight: 34)
+                    MediumWidgetActionLabel(
+                        title: "widget.checkOut",
+                        systemImage: "stop.fill"
+                    )
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.regular)
-
+                .buttonStyle(.plain)
+//
                 Link(destination: Self.editTodayURL) {
-                    Label("widget.edit", systemImage: "pencil")
-                        .font(.caption.weight(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                        .frame(maxWidth: .infinity, minHeight: 34)
+                    MediumWidgetActionLabel(
+                        title: "widget.edit",
+                        systemImage: "pencil"
+                    )
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.regular)
+                .buttonStyle(.plain)
             }
             .frame(width: 132)
         }
@@ -209,6 +316,7 @@ private struct WorkBalanceWidgetSnapshotLoader {
     private let calendar = Calendar.current
     private let settingsStore = AppSettingsStore()
     private let statisticsCalculator = StatisticsCalculator()
+    private let workTimeCalculator = WorkTimeCalculator()
 
     func entry(date: Date = Date()) -> WorkBalanceWidgetEntry {
         WorkBalanceWidgetEntry(date: date, snapshot: snapshot(for: date))
@@ -228,13 +336,15 @@ private struct WorkBalanceWidgetSnapshotLoader {
                     for: workDays,
                     standardDuration: settingsStore.standardWorkdayDuration
                 )),
-                averageTimeAtWorkText: formattedDuration(statisticsCalculator.averageTimeAtWork(for: workDays))
+                averageTimeAtWorkText: formattedDuration(statisticsCalculator.averageTimeAtWork(for: workDays)),
+                recommendedLeaveTimeText: recommendedLeaveTimeText(for: workDay)
             )
         } catch {
             return WorkBalanceWidgetSnapshot(
                 statusKey: "widget.status.checkIn",
                 monthlyBalanceText: formattedSignedDuration(0),
-                averageTimeAtWorkText: formattedDuration(0)
+                averageTimeAtWorkText: formattedDuration(0),
+                recommendedLeaveTimeText: nil
             )
         }
     }
@@ -257,6 +367,20 @@ private struct WorkBalanceWidgetSnapshotLoader {
         }
 
         return "widget.status.checkIn"
+    }
+
+    private func recommendedLeaveTimeText(for workDay: WorkDay?) -> String? {
+        guard let workDay,
+              workDay.checkOut == nil,
+              let leaveTime = workTimeCalculator.recommendedLeaveTime(
+                checkIn: workDay.checkIn,
+                lunchBreakDuration: workDay.lunchBreakDuration,
+                standardDuration: settingsStore.standardWorkdayDuration
+              ) else {
+            return nil
+        }
+
+        return formattedTime(leaveTime)
     }
 
     private func formattedSignedDuration(_ duration: TimeInterval) -> String {
@@ -285,16 +409,37 @@ private struct WorkBalanceWidgetSnapshotLoader {
 
         return formatter.string(from: max(0, duration)) ?? ""
     }
+
+    private func formattedTime(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.timeStyle = .short
+        formatter.dateStyle = .none
+        formatter.locale = settingsStore.appLanguage.locale ?? .current
+        return formatter.string(from: date)
+    }
 }
 
-#Preview(as: .systemSmall) {
+#Preview("At Work Small", as: .systemSmall) {
     WorkTimeBalanceWidgetExtension()
 } timeline: {
-    WorkBalanceWidgetEntry.placeholder
+    WorkBalanceWidgetEntry.atWorkPreview
 }
 
-#Preview(as: .systemMedium) {
+#Preview("Check In Small", as: .systemSmall) {
     WorkTimeBalanceWidgetExtension()
 } timeline: {
-    WorkBalanceWidgetEntry.placeholder
+    WorkBalanceWidgetEntry.checkInPreview
 }
+
+#Preview("At Work Medium", as: .systemMedium) {
+    WorkTimeBalanceWidgetExtension()
+} timeline: {
+    WorkBalanceWidgetEntry.atWorkPreview
+}
+
+#Preview("Check In Medium", as: .systemMedium) {
+    WorkTimeBalanceWidgetExtension()
+} timeline: {
+    WorkBalanceWidgetEntry.checkInPreview
+}
+

@@ -19,7 +19,11 @@ struct CheckOutIntent: AppIntent {
             defaultLunchBreakDuration: settingsStore.defaultLunchBreakDuration
         )
 
-        _ = try service.checkOut(at: now, for: now)
+        guard try service.checkOut(at: now, for: now) != nil else {
+            WidgetCenter.shared.reloadTimelines(ofKind: WorkBalanceWidgetKind.today)
+            return .result(dialog: IntentDialog(LocalizedStringResource("intent.checkOut.requiresCheckIn")))
+        }
+
         WidgetCenter.shared.reloadTimelines(ofKind: WorkBalanceWidgetKind.today)
         return .result(dialog: IntentDialog(LocalizedStringResource("intent.checkOut.success")))
     }

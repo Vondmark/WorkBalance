@@ -82,6 +82,24 @@ struct WorkTimeCalculator {
         return checkIn.addingTimeInterval(lunchBreakDuration + standardDuration)
     }
 
+    func balanceAdjustedLeaveTime(
+        checkIn: Date?,
+        monthlyBalance: TimeInterval,
+        lunchBreakDuration: TimeInterval = WorkBalanceDefaults.defaultLunchBreakDuration,
+        standardDuration: TimeInterval = WorkBalanceDefaults.standardWorkdayDuration
+    ) -> Date? {
+        guard monthlyBalance != 0,
+              let recommendedLeaveTime = recommendedLeaveTime(
+                checkIn: checkIn,
+                lunchBreakDuration: lunchBreakDuration,
+                standardDuration: standardDuration
+              ) else {
+            return nil
+        }
+
+        return recommendedLeaveTime.addingTimeInterval(-monthlyBalance)
+    }
+
     func dailyBalance(
         workedTime: TimeInterval,
         standardDuration: TimeInterval = WorkBalanceDefaults.standardWorkdayDuration

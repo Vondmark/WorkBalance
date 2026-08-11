@@ -10,6 +10,7 @@ struct HistoryWorkDayRow: Identifiable, Hashable {
     let checkInText: String?
     let checkOutText: String?
     let workedTimeText: String
+    let dailyBalance: TimeInterval?
     let dailyBalanceText: String?
 }
 
@@ -19,6 +20,7 @@ final class HistoryViewModel {
     var monthTitle = ""
     var totalWorkedTimeText = ""
     var averageTimeAtWorkText = ""
+    var monthlyBalance: TimeInterval = 0
     var monthlyBalanceText = ""
     var rows: [HistoryWorkDayRow] = []
     var isEditingWorkDay = false
@@ -204,23 +206,26 @@ final class HistoryViewModel {
         monthTitle = monthFormatter.string(from: monthStart)
         totalWorkedTimeText = formattedDuration(statisticsCalculator.totalWorkedTime(for: workDays))
         averageTimeAtWorkText = formattedDuration(statisticsCalculator.averageTimeAtWork(for: workDays))
-        monthlyBalanceText = formattedSignedDuration(statisticsCalculator.accumulatedBalance(
+        monthlyBalance = statisticsCalculator.accumulatedBalance(
             for: workDays,
             standardDuration: settingsStore.standardWorkdayDuration
-        ))
+        )
+        monthlyBalanceText = formattedSignedDuration(monthlyBalance)
         rows = workDays.map(row)
     }
 
     private func row(for workDay: WorkDay) -> HistoryWorkDayRow {
         let workedTime = workTimeCalculator.workedTime(for: workDay)
+        let dailyBalance: TimeInterval?
         let dailyBalanceText: String?
         if workDay.checkOut != nil {
-            let dailyBalance = workTimeCalculator.dailyBalance(
+            dailyBalance = workTimeCalculator.dailyBalance(
                 workedTime: workedTime,
                 standardDuration: settingsStore.standardWorkdayDuration
             )
-            dailyBalanceText = formattedSignedDuration(dailyBalance)
+            dailyBalanceText = dailyBalance.map(formattedSignedDuration)
         } else {
+            dailyBalance = nil
             dailyBalanceText = nil
         }
 
@@ -231,6 +236,7 @@ final class HistoryViewModel {
             checkInText: formattedTime(workDay.checkIn),
             checkOutText: formattedTime(workDay.checkOut),
             workedTimeText: formattedDuration(workedTime),
+            dailyBalance: dailyBalance,
             dailyBalanceText: dailyBalanceText
         )
     }

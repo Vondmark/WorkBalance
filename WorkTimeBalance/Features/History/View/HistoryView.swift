@@ -139,10 +139,21 @@ struct HistoryView: View {
             HistorySummaryCard(
                 title: TodayLocalization.History.monthlyBalance,
                 value: viewModel.monthlyBalanceText,
-                systemImage: "calendar.badge.clock"
+                systemImage: "calendar.badge.clock",
+                valueStyle: balanceStyle(for: viewModel.monthlyBalance)
             )
         }
         .padding(.vertical, 8)
+    }
+
+    private func balanceStyle(for balance: TimeInterval) -> Color {
+        if balance > 0 {
+            return .green
+        } else if balance < 0 {
+            return .red
+        } else {
+            return .secondary
+        }
     }
 }
 
@@ -310,6 +321,7 @@ private struct HistorySummaryCard: View {
     let title: LocalizedStringKey
     let value: String
     let systemImage: String
+    var valueStyle: Color = .primary
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -325,7 +337,7 @@ private struct HistorySummaryCard: View {
 
             Text(value)
                 .font(.title3.weight(.semibold))
-                .foregroundStyle(.primary)
+                .foregroundStyle(valueStyle)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
@@ -359,7 +371,7 @@ private struct HistoryWorkDayRowView: View {
                 if let dailyBalanceText = row.dailyBalanceText {
                     Text(dailyBalanceText)
                         .font(.headline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(dailyBalanceStyle)
                 }
             }
 
@@ -381,27 +393,36 @@ private struct HistoryWorkDayRowView: View {
                         title: TodayLocalization.History.workedTime,
                         value: row.workedTimeText
                     )
-
-                    if let dailyBalanceText = row.dailyBalanceText {
-                        HistoryMetricView(
-                            title: TodayLocalization.History.dailyBalance,
-                            value: dailyBalanceText
-                        )
-                    } else {
-                        Color.clear
-                            .frame(maxWidth: .infinity)
-                    }
                 }
             }
         }
         .padding(.vertical, 6)
         .contentShape(Rectangle())
     }
+
+    private var dailyBalanceStyle: Color {
+        guard let dailyBalance = row.dailyBalance else {
+            return .secondary
+        }
+
+        return balanceStyle(for: dailyBalance)
+    }
+
+    private func balanceStyle(for balance: TimeInterval) -> Color {
+        if balance > 0 {
+            return .green
+        } else if balance < 0 {
+            return .red
+        } else {
+            return .secondary
+        }
+    }
 }
 
 private struct HistoryMetricView: View {
     let title: LocalizedStringKey
     let value: String?
+    var valueStyle: Color = .primary
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -412,6 +433,7 @@ private struct HistoryMetricView: View {
             if let value {
                 Text(value)
                     .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(valueStyle)
             } else {
                 Text(TodayLocalization.Common.notSet)
                     .font(.subheadline.weight(.semibold))

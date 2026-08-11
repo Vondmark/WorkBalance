@@ -84,6 +84,54 @@
         }
       }
     },
+    "history.deleteConfirmation.action" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Видалити"
+          }
+        }
+      }
+    },
+    "history.deleteConfirmation.message" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This workday will be removed from history. This action cannot be undone."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Цей робочий день буде видалено з історії. Дію не можна скасувати."
+          }
+        }
+      }
+    },
+    "history.deleteConfirmation.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Workday?"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Видалити робочий день?"
+          }
+        }
+      }
+    },
     "history.editPlaceholder.message" : {
       "localizations" : {
         "en" : {

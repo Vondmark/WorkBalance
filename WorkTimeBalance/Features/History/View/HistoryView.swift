@@ -11,6 +11,7 @@ struct HistoryView: View {
 
     @Environment(\.modelContext) private var modelContext
     @State private var viewModel = HistoryViewModel()
+    @State private var pendingDeleteOffsets: IndexSet?
 
     init(refreshRequestID: UUID? = nil, onWorkDaysChanged: @escaping () -> Void = {}) {
         self.refreshRequestID = refreshRequestID
@@ -42,9 +43,7 @@ struct HistoryView: View {
                             .buttonStyle(.plain)
                         }
                         .onDelete { offsets in
-                            if viewModel.deleteWorkDays(at: offsets, modelContext: modelContext) {
-                                onWorkDaysChanged()
-                            }
+                            pendingDeleteOffsets = offsets
                         }
                     }
                 } header: {
@@ -80,7 +79,47 @@ struct HistoryView: View {
                     onSaved: onWorkDaysChanged
                 )
             }
+            .alert(
+                TodayLocalization.History.deleteConfirmationTitle,
+                isPresented: deleteConfirmationBinding
+            ) {
+                Button(role: .cancel) {
+                    pendingDeleteOffsets = nil
+                } label: {
+                    Text(TodayLocalization.Common.cancel)
+                }
+
+                Button(role: .destructive) {
+                    confirmPendingDelete()
+                } label: {
+                    Text(TodayLocalization.History.deleteConfirmationAction)
+                }
+            } message: {
+                Text(TodayLocalization.History.deleteConfirmationMessage)
+            }
         }
+    }
+
+    private var deleteConfirmationBinding: Binding<Bool> {
+        Binding(
+            get: { pendingDeleteOffsets != nil },
+            set: { isPresented in
+                if !isPresented {
+                    pendingDeleteOffsets = nil
+                }
+            }
+        )
+    }
+
+    private func confirmPendingDelete() {
+        guard let pendingDeleteOffsets else {
+            return
+        }
+
+        if viewModel.deleteWorkDays(at: pendingDeleteOffsets, modelContext: modelContext) {
+            onWorkDaysChanged()
+        }
+        self.pendingDeleteOffsets = nil
     }
 
     private var monthSummaryGrid: some View {

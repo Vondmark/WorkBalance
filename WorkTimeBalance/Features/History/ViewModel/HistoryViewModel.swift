@@ -205,7 +205,7 @@ final class HistoryViewModel {
     private func apply(workDays: [WorkDay], monthStart: Date) {
         monthTitle = monthFormatter.string(from: monthStart)
         totalWorkedTimeText = formattedDuration(statisticsCalculator.totalWorkedTime(for: workDays))
-        averageTimeAtWorkText = formattedDuration(statisticsCalculator.averageTimeAtWork(for: workDays))
+        averageTimeAtWorkText = formattedDuration(statisticsCalculator.averageWorkedTime(for: workDays))
         monthlyBalance = statisticsCalculator.accumulatedBalance(
             for: workDays,
             standardDuration: settingsStore.standardWorkdayDuration

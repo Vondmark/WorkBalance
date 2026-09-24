@@ -8,6 +8,7 @@ final class SettingsViewModel {
     var standardWorkdayMinutes: Int
     var defaultLunchBreakMinutes: Int
     var appLanguage: AppLanguage
+    var confirmsWorkDayDeletion: Bool
 
     private let settingsStore: AppSettingsStore
     private let durationFormatter: DateComponentsFormatter
@@ -18,6 +19,7 @@ final class SettingsViewModel {
         self.standardWorkdayMinutes = Int(settingsStore.standardWorkdayDuration / 60)
         self.defaultLunchBreakMinutes = Int(settingsStore.defaultLunchBreakDuration / 60)
         self.appLanguage = settingsStore.appLanguage
+        self.confirmsWorkDayDeletion = settingsStore.confirmsWorkDayDeletion
 
         let formatter = DateComponentsFormatter()
         formatter.allowedUnits = [.hour, .minute]
@@ -51,6 +53,11 @@ final class SettingsViewModel {
         settingsStore.setAppLanguage(language)
         refreshFormatterLocale()
         WidgetCenter.shared.reloadTimelines(ofKind: WorkBalanceWidgetKind.today)
+    }
+
+    func updateConfirmsWorkDayDeletion(_ confirmsDeletion: Bool) {
+        confirmsWorkDayDeletion = confirmsDeletion
+        settingsStore.setConfirmsWorkDayDeletion(confirmsDeletion)
     }
 
     private func clamped(_ value: Int, minimum: Int, maximum: Int) -> Int {

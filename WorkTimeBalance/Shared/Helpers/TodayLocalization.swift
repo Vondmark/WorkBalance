@@ -7,6 +7,19 @@ enum TodayLocalization {
         static let save: LocalizedStringKey = "common.save"
     }
 
+    enum BulkMissing {
+        static let title: LocalizedStringKey = "bulkMissing.title"
+        static let startDate: LocalizedStringKey = "bulkMissing.startDate"
+        static let startDateFooter: LocalizedStringKey = "bulkMissing.startDateFooter"
+        static let missingDaysSection: LocalizedStringKey = "bulkMissing.section.missingDays"
+        static let emptyTitle: LocalizedStringKey = "bulkMissing.empty.title"
+        static let emptyMessage: LocalizedStringKey = "bulkMissing.empty.message"
+        static let selectAll: LocalizedStringKey = "bulkMissing.selectAll"
+        static let deselectAll: LocalizedStringKey = "bulkMissing.deselectAll"
+        static let applyTimeToAll: LocalizedStringKey = "bulkMissing.applyTimeToAll"
+        static let moreActions: LocalizedStringKey = "bulkMissing.moreActions"
+    }
+
     enum History {
         static let title: LocalizedStringKey = "history.title"
         static let addWorkday: LocalizedStringKey = "history.addWorkday"
@@ -20,11 +33,28 @@ enum TodayLocalization {
         static let deleteConfirmationTitle: LocalizedStringKey = "history.deleteConfirmation.title"
         static let deleteConfirmationMessage: LocalizedStringKey = "history.deleteConfirmation.message"
         static let deleteConfirmationAction: LocalizedStringKey = "history.deleteConfirmation.action"
+        static let skipDeleteConfirmation: LocalizedStringKey = "history.deleteConfirmation.skipNextTimes"
         static let date: LocalizedStringKey = "history.row.date"
         static let checkIn: LocalizedStringKey = "history.row.checkIn"
         static let checkOut: LocalizedStringKey = "history.row.checkOut"
         static let workedTime: LocalizedStringKey = "history.row.workedTime"
         static let dailyBalance: LocalizedStringKey = "history.row.dailyBalance"
+
+        enum DisplayMode {
+            static let list: LocalizedStringKey = "history.displayMode.list"
+            static let calendar: LocalizedStringKey = "history.displayMode.calendar"
+        }
+
+        enum Calendar {
+            static let previousMonth: LocalizedStringKey = "history.calendar.previousMonth"
+            static let nextMonth: LocalizedStringKey = "history.calendar.nextMonth"
+            static let addDay: LocalizedStringKey = "history.calendar.addDay"
+            static let editDay: LocalizedStringKey = "history.calendar.editDay"
+            static let emptyDay: LocalizedStringKey = "history.calendar.emptyDay"
+            static let emptyStatus: LocalizedStringKey = "history.calendar.status.empty"
+            static let partialStatus: LocalizedStringKey = "history.calendar.status.partial"
+            static let completeStatus: LocalizedStringKey = "history.calendar.status.complete"
+        }
     }
 
     enum Settings {
@@ -35,6 +65,8 @@ enum TodayLocalization {
         static let standardWorkdayFooter: LocalizedStringKey = "settings.standardWorkdayFooter"
         static let defaultLunchBreakDuration: LocalizedStringKey = "settings.defaultLunchBreakDuration"
         static let defaultLunchBreakFooter: LocalizedStringKey = "settings.defaultLunchBreakFooter"
+        static let confirmWorkDayDeletion: LocalizedStringKey = "settings.confirmWorkDayDeletion"
+        static let confirmWorkDayDeletionFooter: LocalizedStringKey = "settings.confirmWorkDayDeletionFooter"
 
         static func title(for language: AppLanguage) -> LocalizedStringKey {
             switch language {

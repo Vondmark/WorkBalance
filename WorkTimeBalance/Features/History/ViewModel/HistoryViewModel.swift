@@ -14,6 +14,22 @@ struct HistoryWorkDayRow: Identifiable, Hashable {
     let dailyBalanceText: String?
 }
 
+struct HistoryCalendarDay: Identifiable, Hashable {
+    enum Status: Hashable {
+        case empty
+        case partial
+        case complete(balance: TimeInterval?)
+    }
+
+    let id: Date
+    let day: Date
+    let dateText: String
+    let dayNumberText: String
+    let row: HistoryWorkDayRow?
+    let status: Status
+    let isToday: Bool
+}
+
 @MainActor
 @Observable
 final class HistoryViewModel {
@@ -23,6 +39,10 @@ final class HistoryViewModel {
     var monthlyBalance: TimeInterval = 0
     var monthlyBalanceText = ""
     var rows: [HistoryWorkDayRow] = []
+    var calendarDays: [HistoryCalendarDay] = []
+    var selectedCalendarDay: HistoryCalendarDay?
+    var calendarLeadingBlankDays = 0
+    var weekdaySymbols: [String] = []
     var isEditingWorkDay = false
     var canEditDate = false
     var editorTitle = ""
@@ -38,12 +58,14 @@ final class HistoryViewModel {
 
     private let calendar: Calendar
     private let dateProvider: () -> Date
+    private var displayedMonthStart: Date
     private let workTimeCalculator: WorkTimeCalculator
     private let statisticsCalculator: StatisticsCalculator
     private let settingsStore: AppSettingsStore
     private let durationFormatter: DateComponentsFormatter
     private let monthFormatter: DateFormatter
     private let dateFormatter: DateFormatter
+    private let dayNumberFormatter: DateFormatter
     private let timeFormatter: DateFormatter
 
     init(
@@ -56,6 +78,8 @@ final class HistoryViewModel {
         let settingsStore = settingsStore ?? AppSettingsStore()
         self.calendar = calendar
         self.dateProvider = dateProvider
+        let today = calendar.startOfDay(for: dateProvider())
+        self.displayedMonthStart = calendar.dateInterval(of: .month, for: today)?.start ?? today
         self.workTimeCalculator = workTimeCalculator ?? WorkTimeCalculator()
         self.statisticsCalculator = statisticsCalculator ?? StatisticsCalculator()
         self.settingsStore = settingsStore
@@ -75,6 +99,10 @@ final class HistoryViewModel {
         dateFormatter.dateStyle = .medium
         dateFormatter.timeStyle = .none
         self.dateFormatter = dateFormatter
+
+        let dayNumberFormatter = DateFormatter()
+        dayNumberFormatter.dateFormat = "d"
+        self.dayNumberFormatter = dayNumberFormatter
 
         let timeFormatter = DateFormatter()
         timeFormatter.dateStyle = .none
@@ -97,6 +125,26 @@ final class HistoryViewModel {
         }
     }
 
+    func showPreviousMonth(modelContext: ModelContext) {
+        moveDisplayedMonth(by: -1, modelContext: modelContext)
+    }
+
+    func showNextMonth(modelContext: ModelContext) {
+        moveDisplayedMonth(by: 1, modelContext: modelContext)
+    }
+
+    func selectCalendarDay(_ day: Date) {
+        selectedCalendarDay = calendarDays.first { calendar.isDate($0.day, inSameDayAs: day) }
+    }
+
+    func beginEditingSelectedCalendarDay(modelContext: ModelContext) {
+        guard let selectedCalendarDay else {
+            return
+        }
+
+        beginEditing(day: selectedCalendarDay.day, modelContext: modelContext)
+    }
+
     func beginAddingWorkDay() {
         canEditDate = true
         draftDate = calendar.startOfDay(for: dateProvider())
@@ -108,10 +156,14 @@ final class HistoryViewModel {
     }
 
     func beginEditing(row: HistoryWorkDayRow, modelContext: ModelContext) {
+        beginEditing(day: row.day, modelContext: modelContext)
+    }
+
+    func beginEditing(day: Date, modelContext: ModelContext) {
         do {
             let repository = WorkDayRepository(modelContext: modelContext, calendar: calendar)
-            let workDay = try repository.workDay(for: row.day)
-            configureEditor(for: workDay, fallbackDate: row.day, canEditDate: false)
+            let workDay = try repository.workDay(for: day)
+            configureEditor(for: workDay, fallbackDate: day, canEditDate: false)
             lastPersistenceError = nil
         } catch {
             lastPersistenceError = error
@@ -212,6 +264,80 @@ final class HistoryViewModel {
         )
         monthlyBalanceText = formattedSignedDuration(monthlyBalance)
         rows = workDays.map(row)
+        calendarDays = makeCalendarDays(monthStart: monthStart, rows: rows)
+        calendarLeadingBlankDays = leadingBlankDays(for: monthStart)
+        weekdaySymbols = localizedWeekdaySymbols()
+        selectedCalendarDay = selectedCalendarDay(for: calendarDays, previousSelection: selectedCalendarDay?.day)
+    }
+
+    private func makeCalendarDays(monthStart: Date, rows: [HistoryWorkDayRow]) -> [HistoryCalendarDay] {
+        guard let range = calendar.range(of: .day, in: .month, for: monthStart) else {
+            return []
+        }
+
+        var rowsByDay: [Date: HistoryWorkDayRow] = [:]
+        for row in rows {
+            let day = calendar.startOfDay(for: row.day)
+            rowsByDay[day] = rowsByDay[day] ?? row
+        }
+
+        return range.compactMap { dayOffset in
+            guard let day = calendar.date(byAdding: .day, value: dayOffset - 1, to: monthStart) else {
+                return nil
+            }
+
+            let normalizedDay = calendar.startOfDay(for: day)
+            let row = rowsByDay[normalizedDay]
+            return HistoryCalendarDay(
+                id: normalizedDay,
+                day: normalizedDay,
+                dateText: dateFormatter.string(from: normalizedDay),
+                dayNumberText: dayNumberFormatter.string(from: normalizedDay),
+                row: row,
+                status: calendarStatus(for: row),
+                isToday: calendar.isDateInToday(normalizedDay)
+            )
+        }
+    }
+
+    private func selectedCalendarDay(
+        for calendarDays: [HistoryCalendarDay],
+        previousSelection: Date?
+    ) -> HistoryCalendarDay? {
+        if let previousSelection,
+           let selectedDay = calendarDays.first(where: { calendar.isDate($0.day, inSameDayAs: previousSelection) }) {
+            return selectedDay
+        }
+
+        if let today = calendarDays.first(where: { calendar.isDate($0.day, inSameDayAs: dateProvider()) }) {
+            return today
+        }
+
+        return calendarDays.first
+    }
+
+    private func calendarStatus(for row: HistoryWorkDayRow?) -> HistoryCalendarDay.Status {
+        guard let row else {
+            return .empty
+        }
+
+        if row.checkInText != nil && row.checkOutText != nil {
+            return .complete(balance: row.dailyBalance)
+        }
+
+        return .partial
+    }
+
+    private func leadingBlankDays(for monthStart: Date) -> Int {
+        let weekday = calendar.component(.weekday, from: monthStart)
+        let firstWeekday = calendar.firstWeekday
+        return (weekday - firstWeekday + 7) % 7
+    }
+
+    private func localizedWeekdaySymbols() -> [String] {
+        let symbols = calendar.shortStandaloneWeekdaySymbols
+        let firstIndex = max(0, calendar.firstWeekday - 1)
+        return Array(symbols[firstIndex...] + symbols[..<firstIndex])
     }
 
     private func row(for workDay: WorkDay) -> HistoryWorkDayRow {
@@ -242,14 +368,24 @@ final class HistoryViewModel {
     }
 
     private func currentMonthInterval() throws -> (start: Date, end: Date) {
-        let now = dateProvider()
         guard
-            let monthInterval = calendar.dateInterval(of: .month, for: now)
+            let monthInterval = calendar.dateInterval(of: .month, for: displayedMonthStart)
         else {
             throw HistoryViewModelError.monthIntervalUnavailable
         }
 
+        displayedMonthStart = monthInterval.start
         return (monthInterval.start, monthInterval.end)
+    }
+
+    private func moveDisplayedMonth(by value: Int, modelContext: ModelContext) {
+        guard let newMonth = calendar.date(byAdding: .month, value: value, to: displayedMonthStart) else {
+            return
+        }
+
+        displayedMonthStart = newMonth
+        selectedCalendarDay = nil
+        loadCurrentMonth(modelContext: modelContext)
     }
 
     private func mergedDate(day: Date, time: Date) -> Date {
@@ -309,6 +445,7 @@ final class HistoryViewModel {
         durationFormatter.calendar = calendar
         monthFormatter.locale = locale
         dateFormatter.locale = locale
+        dayNumberFormatter.locale = locale
         timeFormatter.locale = locale
     }
 

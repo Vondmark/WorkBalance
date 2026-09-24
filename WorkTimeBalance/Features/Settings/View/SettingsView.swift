@@ -72,6 +72,19 @@ struct SettingsView: View {
                 } footer: {
                     Text(TodayLocalization.Settings.defaultLunchBreakFooter)
                 }
+
+                Section {
+                    Toggle(
+                        isOn: Binding(
+                            get: { viewModel.confirmsWorkDayDeletion },
+                            set: { viewModel.updateConfirmsWorkDayDeletion($0) }
+                        )
+                    ) {
+                        Text(TodayLocalization.Settings.confirmWorkDayDeletion)
+                    }
+                } footer: {
+                    Text(TodayLocalization.Settings.confirmWorkDayDeletionFooter)
+                }
             }
             .navigationTitle(TodayLocalization.Settings.title)
         }

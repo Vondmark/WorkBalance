@@ -5,13 +5,36 @@ import SwiftUI
 import AppKit
 #endif
 
+private enum HistoryDisplayMode: String, CaseIterable, Identifiable {
+    case calendar
+    case list
+
+    var id: String {
+        rawValue
+    }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .list:
+            TodayLocalization.History.DisplayMode.list
+        case .calendar:
+            TodayLocalization.History.DisplayMode.calendar
+        }
+    }
+}
+
 struct HistoryView: View {
     let refreshRequestID: UUID?
     let onWorkDaysChanged: () -> Void
 
     @Environment(\.modelContext) private var modelContext
     @State private var viewModel = HistoryViewModel()
+    @State private var displayMode = HistoryDisplayMode.calendar
     @State private var pendingDeleteOffsets: IndexSet?
+    @State private var skipsFutureDeleteConfirmations = false
+    @State private var isShowingBulkMissingWorkDays = false
+
+    private let settingsStore = AppSettingsStore()
 
     init(refreshRequestID: UUID? = nil, onWorkDaysChanged: @escaping () -> Void = {}) {
         self.refreshRequestID = refreshRequestID
@@ -30,30 +53,35 @@ struct HistoryView: View {
                 }
 
                 Section {
-                    if viewModel.rows.isEmpty {
-                        Text(TodayLocalization.History.emptyState)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(viewModel.rows) { row in
-                            Button {
-                                viewModel.beginEditing(row: row, modelContext: modelContext)
-                            } label: {
-                                HistoryWorkDayRowView(row: row)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        .onDelete { offsets in
-                            pendingDeleteOffsets = offsets
+                    Picker("", selection: $displayMode) {
+                        ForEach(HistoryDisplayMode.allCases) { mode in
+                            Text(mode.title)
+                                .tag(mode)
                         }
                     }
-                } header: {
-                    Text(TodayLocalization.History.workdaysSection)
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                }
+                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+
+                switch displayMode {
+                case .list:
+                    workdaysListSection
+                case .calendar:
+                    calendarSection
                 }
             }
             .workBalanceHistoryListStyle()
             .navigationTitle(TodayLocalization.History.title)
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button {
+                        isShowingBulkMissingWorkDays = true
+                    } label: {
+                        Image(systemName: "calendar.badge.plus")
+                    }
+                    .accessibilityLabel(TodayLocalization.BulkMissing.title)
+
                     Button {
                         viewModel.beginAddingWorkDay()
                     } label: {
@@ -79,24 +107,74 @@ struct HistoryView: View {
                     onSaved: onWorkDaysChanged
                 )
             }
-            .alert(
-                TodayLocalization.History.deleteConfirmationTitle,
-                isPresented: deleteConfirmationBinding
-            ) {
-                Button(role: .cancel) {
-                    pendingDeleteOffsets = nil
-                } label: {
-                    Text(TodayLocalization.Common.cancel)
-                }
-
-                Button(role: .destructive) {
-                    confirmPendingDelete()
-                } label: {
-                    Text(TodayLocalization.History.deleteConfirmationAction)
-                }
-            } message: {
-                Text(TodayLocalization.History.deleteConfirmationMessage)
+            .navigationDestination(isPresented: $isShowingBulkMissingWorkDays) {
+                BulkMissingWorkDaysView(
+                    modelContext: modelContext,
+                    onSaved: onWorkDaysChanged
+                )
             }
+            .sheet(isPresented: deleteConfirmationBinding) {
+                HistoryDeleteConfirmationView(
+                    skipsFutureConfirmations: $skipsFutureDeleteConfirmations,
+                    onCancel: cancelPendingDelete,
+                    onDelete: confirmPendingDelete
+                )
+            }
+        }
+    }
+
+    private var workdaysListSection: some View {
+        Section {
+            if viewModel.rows.isEmpty {
+                Text(TodayLocalization.History.emptyState)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(viewModel.rows) { row in
+                    Button {
+                        viewModel.beginEditing(row: row, modelContext: modelContext)
+                    } label: {
+                        HistoryWorkDayRowView(row: row)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .onDelete(perform: requestDelete)
+            }
+        } header: {
+            Text(TodayLocalization.History.workdaysSection)
+        }
+    }
+
+    private var calendarSection: some View {
+        Section {
+            HistoryCalendarMonthHeader(
+                title: viewModel.monthTitle,
+                onPrevious: {
+                    viewModel.showPreviousMonth(modelContext: modelContext)
+                },
+                onNext: {
+                    viewModel.showNextMonth(modelContext: modelContext)
+                }
+            )
+            .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 6, trailing: 16))
+
+            HistoryCalendarView(
+                weekdaySymbols: viewModel.weekdaySymbols,
+                leadingBlankDays: viewModel.calendarLeadingBlankDays,
+                days: viewModel.calendarDays,
+                selectedDay: viewModel.selectedCalendarDay?.day
+            ) { day in
+                viewModel.selectCalendarDay(day)
+            }
+            .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
+
+            if let selectedCalendarDay = viewModel.selectedCalendarDay {
+                HistoryCalendarSelectedDayView(day: selectedCalendarDay) {
+                    viewModel.beginEditingSelectedCalendarDay(modelContext: modelContext)
+                }
+                .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 12, trailing: 16))
+            }
+        } header: {
+            Text(TodayLocalization.History.DisplayMode.calendar)
         }
     }
 
@@ -105,10 +183,25 @@ struct HistoryView: View {
             get: { pendingDeleteOffsets != nil },
             set: { isPresented in
                 if !isPresented {
-                    pendingDeleteOffsets = nil
+                    cancelPendingDelete()
                 }
             }
         )
+    }
+
+    private func requestDelete(at offsets: IndexSet) {
+        guard settingsStore.confirmsWorkDayDeletion else {
+            deleteWorkDays(at: offsets)
+            return
+        }
+
+        skipsFutureDeleteConfirmations = false
+        pendingDeleteOffsets = offsets
+    }
+
+    private func cancelPendingDelete() {
+        pendingDeleteOffsets = nil
+        skipsFutureDeleteConfirmations = false
     }
 
     private func confirmPendingDelete() {
@@ -116,10 +209,19 @@ struct HistoryView: View {
             return
         }
 
-        if viewModel.deleteWorkDays(at: pendingDeleteOffsets, modelContext: modelContext) {
+        if skipsFutureDeleteConfirmations {
+            settingsStore.setConfirmsWorkDayDeletion(false)
+        }
+
+        deleteWorkDays(at: pendingDeleteOffsets)
+        self.pendingDeleteOffsets = nil
+        skipsFutureDeleteConfirmations = false
+    }
+
+    private func deleteWorkDays(at offsets: IndexSet) {
+        if viewModel.deleteWorkDays(at: offsets, modelContext: modelContext) {
             onWorkDaysChanged()
         }
-        self.pendingDeleteOffsets = nil
     }
 
     private var monthSummaryGrid: some View {
@@ -154,6 +256,302 @@ struct HistoryView: View {
         } else {
             return .secondary
         }
+    }
+}
+
+private struct HistoryCalendarView: View {
+    let weekdaySymbols: [String]
+    let leadingBlankDays: Int
+    let days: [HistoryCalendarDay]
+    let selectedDay: Date?
+    let onSelectDay: (Date) -> Void
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 7)
+
+    var body: some View {
+        VStack(spacing: 12) {
+            LazyVGrid(columns: columns, spacing: 8) {
+                ForEach(weekdaySymbols, id: \.self) { symbol in
+                    Text(symbol)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+
+            LazyVGrid(columns: columns, spacing: 10) {
+                ForEach(0..<leadingBlankDays, id: \.self) { _ in
+                    Color.clear
+                        .frame(width: 40, height: 40)
+                        .frame(maxWidth: .infinity)
+                }
+
+                ForEach(days) { day in
+                    Button {
+                        onSelectDay(day.day)
+                    } label: {
+                        HistoryCalendarDayCell(day: day, isSelected: selectedDay == day.day)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+private struct HistoryCalendarDayCell: View {
+    let day: HistoryCalendarDay
+    let isSelected: Bool
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Text(day.dayNumberText)
+                .font(.subheadline.weight(day.isToday || isSelected ? .bold : .semibold))
+                .foregroundStyle(day.isToday || isSelected ? Color.accentColor : Color.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+
+            Circle()
+                .fill(statusColor)
+                .frame(width: 5, height: 5)
+                .opacity(day.status == .empty ? 0.45 : 1)
+        }
+        .frame(width: 40, height: 40)
+        .background(cellBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(borderColor, lineWidth: isSelected ? 2 : (day.isToday ? 1.5 : 1))
+        }
+        .frame(maxWidth: .infinity)
+        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    private var statusColor: Color {
+        switch day.status {
+        case .empty:
+            .secondary
+        case .partial:
+            .orange
+        case .complete(let balance):
+            balanceColor(for: balance)
+        }
+    }
+
+    private var cellBackground: Color {
+        if isSelected {
+            return Color.accentColor.opacity(0.16)
+        }
+
+        switch day.status {
+        case .empty:
+            return day.isToday ? Color.accentColor.opacity(0.08) : Color.clear
+        case .partial:
+            return Color.orange.opacity(0.10)
+        case .complete(let balance):
+            return balanceColor(for: balance).opacity(0.10)
+        }
+    }
+
+    private var borderColor: Color {
+        if isSelected {
+            return .accentColor
+        }
+
+        if day.isToday {
+            return .accentColor
+        }
+
+        switch day.status {
+        case .empty:
+            return .clear
+        case .partial:
+            return Color.orange.opacity(0.35)
+        case .complete(let balance):
+            return balanceColor(for: balance).opacity(0.35)
+        }
+    }
+
+    private func balanceColor(for balance: TimeInterval?) -> Color {
+        guard let balance else {
+            return .accentColor
+        }
+
+        if balance > 0 {
+            return .green
+        } else if balance < 0 {
+            return .red
+        } else {
+            return .accentColor
+        }
+    }
+}
+
+private struct HistoryCalendarMonthHeader: View {
+    let title: String
+    let onPrevious: () -> Void
+    let onNext: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button(action: onPrevious) {
+                Image(systemName: "chevron.left")
+                    .font(.headline)
+                    .frame(width: 34, height: 34)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(TodayLocalization.History.Calendar.previousMonth)
+
+            Text(title)
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+                .lineLimit(1)
+
+            Button(action: onNext) {
+                Image(systemName: "chevron.right")
+                    .font(.headline)
+                    .frame(width: 34, height: 34)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(TodayLocalization.History.Calendar.nextMonth)
+        }
+    }
+}
+
+private struct HistoryCalendarSelectedDayView: View {
+    let day: HistoryCalendarDay
+    let onEdit: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(day.dateText)
+                        .font(.headline)
+
+                    Text(statusText)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer()
+
+                Button(action: onEdit) {
+                    Label(actionTitle, systemImage: day.row == nil ? "plus.circle.fill" : "pencil")
+                        .labelStyle(.iconOnly)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(actionTitle)
+            }
+
+            if let row = day.row {
+                Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
+                    GridRow {
+                        HistoryMetricView(
+                            title: TodayLocalization.History.checkIn,
+                            value: row.checkInText
+                        )
+
+                        HistoryMetricView(
+                            title: TodayLocalization.History.checkOut,
+                            value: row.checkOutText
+                        )
+                    }
+
+                    GridRow {
+                        HistoryMetricView(
+                            title: TodayLocalization.History.workedTime,
+                            value: row.workedTimeText
+                        )
+
+                        HistoryMetricView(
+                            title: TodayLocalization.History.dailyBalance,
+                            value: row.dailyBalanceText,
+                            valueStyle: balanceStyle(for: row.dailyBalance)
+                        )
+                    }
+                }
+            } else {
+                Text(TodayLocalization.History.Calendar.emptyDay)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var actionTitle: LocalizedStringKey {
+        day.row == nil ? TodayLocalization.History.Calendar.addDay : TodayLocalization.History.Calendar.editDay
+    }
+
+    private var statusText: LocalizedStringKey {
+        switch day.status {
+        case .empty:
+            TodayLocalization.History.Calendar.emptyStatus
+        case .partial:
+            TodayLocalization.History.Calendar.partialStatus
+        case .complete:
+            TodayLocalization.History.Calendar.completeStatus
+        }
+    }
+
+    private func balanceStyle(for balance: TimeInterval?) -> Color {
+        guard let balance else {
+            return .secondary
+        }
+
+        if balance > 0 {
+            return .green
+        } else if balance < 0 {
+            return .red
+        } else {
+            return .secondary
+        }
+    }
+}
+
+private struct HistoryDeleteConfirmationView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Binding var skipsFutureConfirmations: Bool
+    let onCancel: () -> Void
+    let onDelete: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text(TodayLocalization.History.deleteConfirmationMessage)
+                        .foregroundStyle(.secondary)
+
+                    Toggle(isOn: $skipsFutureConfirmations) {
+                        Text(TodayLocalization.History.skipDeleteConfirmation)
+                    }
+                }
+            }
+            .navigationTitle(TodayLocalization.History.deleteConfirmationTitle)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button {
+                        onCancel()
+                        dismiss()
+                    } label: {
+                        Text(TodayLocalization.Common.cancel)
+                    }
+                }
+
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(role: .destructive) {
+                        onDelete()
+                        dismiss()
+                    } label: {
+                        Text(TodayLocalization.History.deleteConfirmationAction)
+                    }
+                }
+            }
+        }
+        .workBalanceDeleteConfirmationFrame()
     }
 }
 
@@ -313,6 +711,15 @@ private extension View {
         self.frame(minWidth: 520, idealWidth: 560, minHeight: 320, idealHeight: 360)
 #else
         self
+#endif
+    }
+
+    @ViewBuilder
+    func workBalanceDeleteConfirmationFrame() -> some View {
+#if os(macOS)
+        self.frame(minWidth: 420, idealWidth: 460, minHeight: 220, idealHeight: 260)
+#else
+        self.presentationDetents([.height(260), .medium])
 #endif
     }
 }

@@ -19,6 +19,17 @@ enum AppLanguage: String, CaseIterable, Identifiable {
             Locale(identifier: "uk")
         }
     }
+
+    var languageCode: String? {
+        switch self {
+        case .system:
+            nil
+        case .english:
+            "en"
+        case .ukrainian:
+            "uk"
+        }
+    }
 }
 
 final class AppSettingsStore {
@@ -26,6 +37,7 @@ final class AppSettingsStore {
         static let standardWorkdayDuration = "settings.standardWorkdayDuration"
         static let defaultLunchBreakDuration = "settings.defaultLunchBreakDuration"
         static let appLanguage = "settings.appLanguage"
+        static let confirmsWorkDayDeletion = "settings.confirmsWorkDayDeletion"
     }
 
     static let appLanguageKey = Keys.appLanguage
@@ -67,6 +79,14 @@ final class AppSettingsStore {
         return language
     }
 
+    var confirmsWorkDayDeletion: Bool {
+        guard userDefaults.object(forKey: Keys.confirmsWorkDayDeletion) != nil else {
+            return true
+        }
+
+        return userDefaults.bool(forKey: Keys.confirmsWorkDayDeletion)
+    }
+
     func setStandardWorkdayDuration(_ duration: TimeInterval) {
         userDefaults.set(Self.validStandardWorkdayDuration(duration), forKey: Keys.standardWorkdayDuration)
     }
@@ -77,6 +97,10 @@ final class AppSettingsStore {
 
     func setAppLanguage(_ language: AppLanguage) {
         userDefaults.set(language.rawValue, forKey: Keys.appLanguage)
+    }
+
+    func setConfirmsWorkDayDeletion(_ confirmsDeletion: Bool) {
+        userDefaults.set(confirmsDeletion, forKey: Keys.confirmsWorkDayDeletion)
     }
 
     static func validStandardWorkdayDuration(_ duration: TimeInterval) -> TimeInterval {

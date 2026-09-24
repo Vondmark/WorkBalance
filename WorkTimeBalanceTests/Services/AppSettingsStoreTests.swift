@@ -10,6 +10,7 @@ struct AppSettingsStoreTests {
         #expect(store.standardWorkdayDuration == WorkBalanceDefaults.standardWorkdayDuration)
         #expect(store.defaultLunchBreakDuration == WorkBalanceDefaults.defaultLunchBreakDuration)
         #expect(store.appLanguage == .system)
+        #expect(store.confirmsWorkDayDeletion)
     }
 
     @Test func allowsZeroLunchBreak() throws {
@@ -40,6 +41,15 @@ struct AppSettingsStoreTests {
 
         #expect(store.appLanguage == .ukrainian)
         #expect(store.appLanguage.locale?.identifier == "uk")
+    }
+
+    @Test func savesWorkDayDeletionConfirmationPreference() throws {
+        let userDefaults = try makeUserDefaults()
+        let store = AppSettingsStore(userDefaults: userDefaults)
+
+        store.setConfirmsWorkDayDeletion(false)
+
+        #expect(!store.confirmsWorkDayDeletion)
     }
 
     private func makeUserDefaults() throws -> UserDefaults {

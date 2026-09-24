@@ -195,19 +195,12 @@ struct TodayView: View {
     private var primaryActionBar: some View {
         Group {
             if let primaryAction = viewModel.primaryAction {
-                Button {
+                WorkBalanceBottomActionBar(
+                    title: title(for: primaryAction),
+                    systemImage: systemImage(for: primaryAction)
+                ) {
                     perform(primaryAction)
-                } label: {
-                    TodayActionButtonLabel(
-                        title: title(for: primaryAction),
-                        systemImage: systemImage(for: primaryAction)
-                    )
                 }
-                .buttonStyle(.borderedProminent)
-                .padding(.horizontal, 32)
-                .padding(.top, 8)
-                .padding(.bottom, 10)
-                .background(.bar)
             }
         }
     }
@@ -219,10 +212,15 @@ struct TodayView: View {
                     viewModel.undoCheckOut(modelContext: modelContext)
                     notifyWorkDayChangedIfNeeded()
                 } label: {
-                    TodayActionButtonLabel(
-                        title: TodayLocalization.Today.Actions.undoCheckOut,
-                        systemImage: "arrow.uturn.backward"
-                    )
+                    Label {
+                        Text(TodayLocalization.Today.Actions.undoCheckOut)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.85)
+                            .multilineTextAlignment(.center)
+                    } icon: {
+                        Image(systemName: "arrow.uturn.backward")
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 52)
                 }
                 .buttonStyle(.bordered)
             }
@@ -261,23 +259,6 @@ struct TodayView: View {
         case .checkOut:
             "stop.fill"
         }
-    }
-}
-
-private struct TodayActionButtonLabel: View {
-    let title: LocalizedStringKey
-    let systemImage: String
-
-    var body: some View {
-        Label {
-            Text(title)
-                .lineLimit(2)
-                .minimumScaleFactor(0.8)
-                .multilineTextAlignment(.center)
-        } icon: {
-            Image(systemName: systemImage)
-        }
-        .frame(maxWidth: .infinity, minHeight: 52)
     }
 }
 

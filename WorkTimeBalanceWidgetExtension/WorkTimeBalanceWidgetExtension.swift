@@ -104,7 +104,7 @@ private struct SmallWorkBalanceWidgetView: View {
         VStack(alignment: .leading, spacing: verticalSpacing) {
             Text(entry.snapshot.status.title)
                 .font(titleFont)
-                .lineLimit(2)
+                .lineLimit(showsRecommendedLeaveTime ? 1 : 2)
                 .minimumScaleFactor(0.68)
 
             VStack(alignment: .leading, spacing: metricSpacing) {
@@ -122,13 +122,13 @@ private struct SmallWorkBalanceWidgetView: View {
                     )
                 }
             }
-            .layoutPriority(1)
 
-            Spacer(minLength: showsRecommendedLeaveTime ? 2 : 0)
+            Spacer(minLength: 0)
 
-            HStack(spacing: buttonSpacing) {
+            HStack(spacing: 10) {
                 WidgetActions(status: entry.snapshot.status)
             }
+            .layoutPriority(1)
         }
         .containerBackground(.fill.tertiary, for: .widget)
     }
@@ -146,27 +146,32 @@ private struct SmallWorkBalanceWidgetView: View {
     }
 
     private var verticalSpacing: CGFloat {
-        showsRecommendedLeaveTime ? 7 : 10
+        showsRecommendedLeaveTime ? 4 : 10
     }
 
     private var metricSpacing: CGFloat {
         showsRecommendedLeaveTime ? 5 : 6
     }
 
-    private var buttonSpacing: CGFloat {
-        showsRecommendedLeaveTime ? 8 : 10
-    }
-
     private func metric(title: LocalizedStringKey, value: String, valueFont: Font) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        let layout = showsRecommendedLeaveTime
+            ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 2))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+
+        return layout {
             Text(title)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
 
+            if showsRecommendedLeaveTime {
+                Spacer(minLength: 0)
+            }
+
             Text(value)
                 .font(valueFont)
+                .layoutPriority(1)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
         }

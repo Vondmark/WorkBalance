@@ -1,6 +1,23 @@
 import SwiftData
 import SwiftUI
 
+private struct WorkBalanceTabNavigation: ViewModifier {
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        let tabs = content.tabViewStyle(.sidebarAdaptable)
+        if #available(iOS 27.0, *) {
+            tabs.defaultTabBarPlacement(.sidebar)
+        } else {
+            tabs
+        }
+        #elseif os(macOS)
+        content.tabViewStyle(.sidebarAdaptable)
+        #else
+        content
+        #endif
+    }
+}
+
 private enum WorkBalanceTab: Hashable {
     case today
     case history
@@ -22,63 +39,59 @@ struct ContentView: View {
     @State private var workDaysRefreshRequestID: UUID?
 
     var body: some View {
-        if #available(anyAppleOS 27.0, *) {
-            TabView(selection: $selectedTab) {
-                TodayView(
-                    editRequestID: editTodayRequestID,
-                    refreshRequestID: workDaysRefreshRequestID,
-                    onWorkDayChanged: refreshWorkDays
-                )
+        TabView(selection: $selectedTab) {
+            TodayView(
+                editRequestID: editTodayRequestID,
+                refreshRequestID: workDaysRefreshRequestID,
+                onWorkDayChanged: refreshWorkDays
+            )
+            .tabItem {
+                Label {
+                    Text(TodayLocalization.Today.title)
+                } icon: {
+                    Image(systemName: "clock")
+                }
+            }
+            .tag(WorkBalanceTab.today)
+
+            HistoryView(
+                refreshRequestID: workDaysRefreshRequestID,
+                onWorkDaysChanged: refreshWorkDays
+            )
+            .tabItem {
+                Label {
+                    Text(TodayLocalization.History.title)
+                } icon: {
+                    Image(systemName: "calendar")
+                }
+            }
+            .tag(WorkBalanceTab.history)
+
+            SettingsView(
+                onAppLanguageChanged: updateAppLanguage,
+                onTimeFormatChanged: updateTimeFormat
+            )
                 .tabItem {
                     Label {
-                        Text(TodayLocalization.Today.title)
+                        Text(TodayLocalization.Settings.title)
                     } icon: {
-                        Image(systemName: "clock")
+                        Image(systemName: "gearshape")
                     }
                 }
-                .tag(WorkBalanceTab.today)
-                
-                HistoryView(
-                    refreshRequestID: workDaysRefreshRequestID,
-                    onWorkDaysChanged: refreshWorkDays
-                )
-                .tabItem {
-                    Label {
-                        Text(TodayLocalization.History.title)
-                    } icon: {
-                        Image(systemName: "calendar")
-                    }
-                }
-                .tag(WorkBalanceTab.history)
-                
-                SettingsView(
-                    onAppLanguageChanged: updateAppLanguage,
-                    onTimeFormatChanged: updateTimeFormat
-                )
-                    .tabItem {
-                        Label {
-                            Text(TodayLocalization.Settings.title)
-                        } icon: {
-                            Image(systemName: "gearshape")
-                        }
-                    }
-                    .tag(WorkBalanceTab.settings)
+                .tag(WorkBalanceTab.settings)
+        }
+        .modifier(WorkBalanceTabNavigation())
+        .environment(\.locale, timeFormat.locale(overriding: appLanguage.locale ?? .current))
+        .onChange(of: appLanguageRawValue) { _, _ in
+            refreshWorkDays()
+        }
+        .onOpenURL { url in
+            guard url.scheme == "worktimebalance", url.host == "today", url.path == "/edit" else {
+                return
             }
-            .environment(\.locale, timeFormat.locale(overriding: appLanguage.locale ?? .current))
-            .onChange(of: appLanguageRawValue) { _, _ in
-                refreshWorkDays()
-            }
-            .onOpenURL { url in
-                guard url.scheme == "worktimebalance", url.host == "today", url.path == "/edit" else {
-                    return
-                }
-                
-                selectedTab = .today
-                editTodayRequestID = UUID()
-            }
-            .defaultTabBarPlacement(.sidebar)
-        } else {
-            // Fallback on earlier versions
+
+            selectedTab = .today
+            editTodayRequestID = UUID()
         }
     }
 

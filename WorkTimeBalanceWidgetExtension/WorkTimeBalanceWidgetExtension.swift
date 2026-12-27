@@ -31,7 +31,7 @@ struct WorkBalanceWidgetEntry: TimelineEntry {
         WorkBalanceWidgetEntry(
             date: Date(),
             snapshot: WorkBalanceWidgetSnapshot(
-                statusKey: "widget.status.atWork",
+                status: .atWork,
                 monthlyBalanceText: "+0h 15m",
                 averageTimeAtWorkText: "8h 45m",
                 recommendedLeaveTimeText: "5:15 PM"
@@ -43,7 +43,7 @@ struct WorkBalanceWidgetEntry: TimelineEntry {
         WorkBalanceWidgetEntry(
             date: Date(),
             snapshot: WorkBalanceWidgetSnapshot(
-                statusKey: "widget.status.checkIn",
+                status: .checkIn,
                 monthlyBalanceText: "+2h 41m",
                 averageTimeAtWorkText: "9h 38m",
                 recommendedLeaveTimeText: nil
@@ -52,8 +52,14 @@ struct WorkBalanceWidgetEntry: TimelineEntry {
     }
 }
 
+enum WorkBalanceWidgetStatus: String {
+    case checkIn = "widget.status.checkIn"
+    case atWork = "widget.status.atWork"
+    case leftWork = "widget.status.leftWork"
+}
+
 struct WorkBalanceWidgetSnapshot {
-    let statusKey: String
+    let status: WorkBalanceWidgetStatus
     let monthlyBalanceText: String
     let averageTimeAtWorkText: String
     let recommendedLeaveTimeText: String?
@@ -74,13 +80,11 @@ struct WorkTimeBalanceWidgetExtensionEntryView: View {
 }
 
 private struct SmallWorkBalanceWidgetView: View {
-    private static let editTodayURL = URL(string: "worktimebalance://today/edit") ?? URL(fileURLWithPath: "/")
-
     let entry: WorkBalanceWidgetEntry
 
     var body: some View {
         VStack(alignment: .leading, spacing: verticalSpacing) {
-            Text(LocalizedStringKey(entry.snapshot.statusKey))
+            Text(LocalizedStringKey(entry.snapshot.status.rawValue))
                 .font(titleFont)
                 .lineLimit(2)
                 .minimumScaleFactor(0.68)
@@ -105,30 +109,7 @@ private struct SmallWorkBalanceWidgetView: View {
             Spacer(minLength: showsRecommendedLeaveTime ? 2 : 0)
 
             HStack(spacing: buttonSpacing) {
-                Button(intent: CheckInIntent()) {
-                    SmallWidgetActionIcon(
-                        systemImage: "play.fill",
-                        size: actionButtonSize,
-                        isProminent: true
-                    )
-                }
-                .buttonStyle(.plain)
-
-                Button(intent: CheckOutIntent()) {
-                    SmallWidgetActionIcon(
-                        systemImage: "stop.fill",
-                        size: actionButtonSize
-                    )
-                }
-                .buttonStyle(.plain)
-
-                Link(destination: Self.editTodayURL) {
-                    SmallWidgetActionIcon(
-                        systemImage: "pencil",
-                        size: actionButtonSize
-                    )
-                }
-                .buttonStyle(.plain)
+                WidgetActions(status: entry.snapshot.status)
             }
         }
         .containerBackground(.fill.tertiary, for: .widget)
@@ -158,10 +139,6 @@ private struct SmallWorkBalanceWidgetView: View {
         showsRecommendedLeaveTime ? 8 : 10
     }
 
-    private var actionButtonSize: CGFloat {
-        showsRecommendedLeaveTime ? 40 : 40
-    }
-
     private func metric(title: LocalizedStringKey, value: String, valueFont: Font) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
@@ -178,53 +155,64 @@ private struct SmallWorkBalanceWidgetView: View {
     }
 }
 
-private struct SmallWidgetActionIcon: View {
-    let systemImage: String
-    var size: CGFloat = 40
-    var isProminent = false
+private struct WidgetActions: View {
+    private static let editTodayURL = URL(string: "worktimebalance://today/edit") ?? URL(fileURLWithPath: "/")
+
+    let status: WorkBalanceWidgetStatus
+    @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        Image(systemName: systemImage)
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(isProminent ? Color.white : Color.accentColor)
-            .frame(width: size, height: size)
-            .background {
-                Circle()
-                    .fill(isProminent ? Color.accentColor : Color.accentColor.opacity(0.14))
+        switch status {
+        case .checkIn:
+            Button(intent: CheckInIntent()) {
+                actionLabel("widget.checkIn", systemImage: "play.fill", prominent: true)
             }
-            .contentShape(Circle())
+            .buttonStyle(.plain)
+        case .atWork:
+            Button(intent: CheckOutIntent()) {
+                actionLabel("widget.checkOut", systemImage: "stop.fill", prominent: true)
+            }
+            .buttonStyle(.plain)
+        case .leftWork:
+            EmptyView()
+        }
+
+        Link(destination: Self.editTodayURL) {
+            actionLabel("widget.edit", systemImage: "pencil", prominent: status == .leftWork)
+        }
+        .buttonStyle(.plain)
     }
-}
 
-private struct MediumWidgetActionLabel: View {
-    let title: LocalizedStringKey
-    let systemImage: String
-    var isProminent = false
-
-    var body: some View {
-        Label(title, systemImage: systemImage)
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(isProminent ? Color.white : Color.accentColor)
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
-            .frame(maxWidth: .infinity, minHeight: 40)
-            .background {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(isProminent ? Color.accentColor : Color.accentColor.opacity(0.14))
+    private func actionLabel(_ title: LocalizedStringKey, systemImage: String, prominent: Bool) -> some View {
+        let small = family == .systemSmall
+        let minimumHeight: CGFloat = small ? (prominent ? 48 : 40) : (prominent ? 76 : 44)
+        let shape = RoundedRectangle(cornerRadius: small ? minimumHeight / 2 : 16, style: .continuous)
+        return Group {
+            if small {
+                Label(title, systemImage: systemImage)
+                    .labelStyle(.iconOnly)
+            } else {
+                Label(title, systemImage: systemImage)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
             }
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(prominent ? Color.white : Color.accentColor)
+        .frame(width: small && !prominent ? 40 : nil)
+        .frame(maxWidth: small && !prominent ? nil : .infinity, minHeight: minimumHeight)
+        .background(prominent ? Color.accentColor : Color.accentColor.opacity(0.14), in: shape)
+        .contentShape(shape)
     }
 }
 
 private struct MediumWorkBalanceWidgetView: View {
-    private static let editTodayURL = URL(string: "worktimebalance://today/edit") ?? URL(fileURLWithPath: "/")
-
     let entry: WorkBalanceWidgetEntry
 
     var body: some View {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 12) {
-                Text(LocalizedStringKey(entry.snapshot.statusKey))
+                Text(LocalizedStringKey(entry.snapshot.status.rawValue))
                     .font(.title2.weight(.semibold))
                     .lineLimit(2)
                     .minimumScaleFactor(0.78)
@@ -251,30 +239,7 @@ private struct MediumWorkBalanceWidgetView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             VStack(spacing: 10) {
-                Button(intent: CheckInIntent()) {
-                    MediumWidgetActionLabel(
-                        title: "widget.checkIn",
-                        systemImage: "play.fill",
-                        isProminent: true
-                    )
-                }
-                .buttonStyle(.plain)
-
-                Button(intent: CheckOutIntent()) {
-                    MediumWidgetActionLabel(
-                        title: "widget.checkOut",
-                        systemImage: "stop.fill"
-                    )
-                }
-                .buttonStyle(.plain)
-//
-                Link(destination: Self.editTodayURL) {
-                    MediumWidgetActionLabel(
-                        title: "widget.edit",
-                        systemImage: "pencil"
-                    )
-                }
-                .buttonStyle(.plain)
+                WidgetActions(status: entry.snapshot.status)
             }
             .frame(width: 132)
         }
@@ -331,7 +296,7 @@ private struct WorkBalanceWidgetSnapshotLoader {
             let workDays = try currentMonthWorkDays(for: date, repository: repository)
 
             return WorkBalanceWidgetSnapshot(
-                statusKey: statusKey(for: workDay),
+                status: status(for: workDay),
                 monthlyBalanceText: formattedSignedDuration(statisticsCalculator.accumulatedBalance(
                     for: workDays,
                     standardDuration: settingsStore.standardWorkdayDuration
@@ -341,7 +306,7 @@ private struct WorkBalanceWidgetSnapshotLoader {
             )
         } catch {
             return WorkBalanceWidgetSnapshot(
-                statusKey: "widget.status.checkIn",
+                status: .checkIn,
                 monthlyBalanceText: formattedSignedDuration(0),
                 averageTimeAtWorkText: formattedDuration(0),
                 recommendedLeaveTimeText: nil
@@ -357,16 +322,16 @@ private struct WorkBalanceWidgetSnapshotLoader {
         return try repository.workDays(from: monthInterval.start, to: monthInterval.end)
     }
 
-    private func statusKey(for workDay: WorkDay?) -> String {
+    private func status(for workDay: WorkDay?) -> WorkBalanceWidgetStatus {
         if workDay?.checkOut != nil {
-            return "widget.status.leftWork"
+            return .leftWork
         }
 
         if workDay?.checkIn != nil {
-            return "widget.status.atWork"
+            return .atWork
         }
 
-        return "widget.status.checkIn"
+        return .checkIn
     }
 
     private func recommendedLeaveTimeText(for workDay: WorkDay?) -> String? {

@@ -28,6 +28,9 @@ struct TodayView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     statusCard
+                    if viewModel.canUseFlexibleDay {
+                        flexibleDayCard
+                    }
                     scheduleCard
                     summaryCard
                     secondaryActions
@@ -161,6 +164,36 @@ struct TodayView: View {
         }
     }
 
+    private var flexibleDayCard: some View {
+        TodayCard {
+            VStack(alignment: .leading, spacing: 8) {
+                Toggle(
+                    isOn: Binding(
+                        get: { viewModel.isFlexibleDay },
+                        set: { isEnabled in
+                            viewModel.setFlexibleDay(isEnabled, modelContext: modelContext)
+                            notifyWorkDayChangedIfNeeded()
+                        }
+                    )
+                ) {
+                    Text(TodayLocalization.Today.flexibleDay)
+                        .font(.headline)
+                }
+
+                Text(TodayLocalization.Today.flexibleDayFooter)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+
+                if viewModel.isFlexibleDay,
+                   let endTime = viewModel.flexibleDayEndTimeText {
+                    Text(endTime)
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(.tint)
+                }
+            }
+        }
+    }
+
     private var summaryCard: some View {
         TodayCard {
             VStack(alignment: .leading, spacing: 14) {
@@ -285,6 +318,17 @@ private struct TodayEditSheet: View {
                         displayedComponents: [.hourAndMinute]
                     ) {
                         Text(TodayLocalization.Today.checkOutTime)
+                    }
+                }
+
+                if viewModel.canEditFlexibleDay {
+                    Section {
+                        Toggle(
+                            TodayLocalization.Today.flexibleDay,
+                            isOn: $viewModel.draftIsFlexibleDay
+                        )
+                    } footer: {
+                        Text(TodayLocalization.Today.flexibleDayFooter)
                     }
                 }
 

@@ -2,11 +2,16 @@ import SwiftUI
 
 struct SettingsView: View {
     let onAppLanguageChanged: (AppLanguage) -> Void
+    let onTimeFormatChanged: (TimeFormat) -> Void
 
     @State private var viewModel = SettingsViewModel()
 
-    init(onAppLanguageChanged: @escaping (AppLanguage) -> Void = { _ in }) {
+    init(
+        onAppLanguageChanged: @escaping (AppLanguage) -> Void = { _ in },
+        onTimeFormatChanged: @escaping (TimeFormat) -> Void = { _ in }
+    ) {
         self.onAppLanguageChanged = onAppLanguageChanged
+        self.onTimeFormatChanged = onTimeFormatChanged
     }
 
     var body: some View {
@@ -31,6 +36,28 @@ struct SettingsView: View {
                     }
                 } footer: {
                     Text(TodayLocalization.Settings.appLanguageFooter)
+                }
+
+                Section {
+                    Picker(
+                        selection: Binding(
+                            get: { viewModel.timeFormat },
+                            set: { timeFormat in
+                                viewModel.updateTimeFormat(timeFormat)
+                                onTimeFormatChanged(timeFormat)
+                            }
+                        )
+                    ) {
+                        ForEach(TimeFormat.allCases) { timeFormat in
+                            Text(timeFormat.title)
+                                .tag(timeFormat)
+                        }
+                    } label: {
+                        Text(TodayLocalization.Settings.timeFormat)
+                    }
+                    .pickerStyle(.segmented)
+                } footer: {
+                    Text(TodayLocalization.Settings.timeFormatFooter)
                 }
 
                 Section {
@@ -71,6 +98,31 @@ struct SettingsView: View {
                     }
                 } footer: {
                     Text(TodayLocalization.Settings.defaultLunchBreakFooter)
+                }
+
+                Section {
+                    Toggle(
+                        isOn: Binding(
+                            get: { viewModel.flexibleStartEnabled },
+                            set: { viewModel.updateFlexibleStartEnabled($0) }
+                        )
+                    ) {
+                        Text(TodayLocalization.Settings.flexibleStart)
+                    }
+
+                    if viewModel.flexibleStartEnabled {
+                        DatePicker(
+                            selection: Binding(
+                                get: { viewModel.flexibleDayEndTime },
+                                set: { viewModel.updateFlexibleDayEndTime($0) }
+                            ),
+                            displayedComponents: [.hourAndMinute]
+                        ) {
+                            Text(TodayLocalization.Settings.flexibleDayEndTime)
+                        }
+                    }
+                } footer: {
+                    Text(TodayLocalization.Settings.flexibleStartFooter)
                 }
 
                 Section {

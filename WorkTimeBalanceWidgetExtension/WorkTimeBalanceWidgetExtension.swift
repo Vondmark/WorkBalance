@@ -370,13 +370,19 @@ private struct WorkBalanceWidgetSnapshotLoader {
     }
 
     private func recommendedLeaveTimeText(for workDay: WorkDay?) -> String? {
-        guard let workDay,
-              workDay.checkOut == nil,
-              let leaveTime = workTimeCalculator.recommendedLeaveTime(
+        guard let workDay, workDay.checkOut == nil else {
+            return nil
+        }
+
+        if workDay.isFlexibleDay {
+            return workDay.flexibleDayEndTime.map(formattedTime)
+        }
+
+        guard let leaveTime = workTimeCalculator.recommendedLeaveTime(
                 checkIn: workDay.checkIn,
                 lunchBreakDuration: workDay.lunchBreakDuration,
                 standardDuration: settingsStore.standardWorkdayDuration
-              ) else {
+        ) else {
             return nil
         }
 
@@ -415,6 +421,7 @@ private struct WorkBalanceWidgetSnapshotLoader {
         formatter.timeStyle = .short
         formatter.dateStyle = .none
         formatter.locale = settingsStore.appLanguage.locale ?? .current
+        formatter.dateFormat = settingsStore.timeFormat.dateFormat
         return formatter.string(from: date)
     }
 }
@@ -442,4 +449,3 @@ private struct WorkBalanceWidgetSnapshotLoader {
 } timeline: {
     WorkBalanceWidgetEntry.checkInPreview
 }
-

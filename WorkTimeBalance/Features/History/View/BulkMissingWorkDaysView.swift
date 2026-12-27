@@ -6,6 +6,10 @@ struct BulkMissingWorkDaysView: View {
     let onSaved: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+#if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+#endif
     @State private var viewModel = BulkMissingWorkDaysViewModel()
 
     var body: some View {
@@ -58,7 +62,19 @@ struct BulkMissingWorkDaysView: View {
         }
         .workBalanceBulkMissingListStyle()
         .navigationTitle(TodayLocalization.BulkMissing.title)
+        .navigationBarBackButtonHidden(usesDuoNavigationBackButton)
         .toolbar {
+            if usesDuoNavigationBackButton {
+                ToolbarItem(placement: .navigation) {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "chevron.left")
+                    }
+                    .accessibilityLabel(TodayLocalization.Common.back)
+                }
+            }
+
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button {
@@ -83,6 +99,14 @@ struct BulkMissingWorkDaysView: View {
         .onAppear {
             viewModel.loadMissingWorkDays(modelContext: modelContext)
         }
+    }
+
+    private var usesDuoNavigationBackButton: Bool {
+#if os(iOS)
+        horizontalSizeClass == .regular && verticalSizeClass == .regular
+#else
+        false
+#endif
     }
 
     private var saveButtonBar: some View {

@@ -9,19 +9,28 @@ struct StatisticsCalculator {
         }
     }
 
-    func totalWorkedTime(for workDays: [WorkDay]) -> TimeInterval {
+    func totalWorkedTime(
+        for workDays: [WorkDay],
+        standardDuration: TimeInterval = WorkBalanceDefaults.standardWorkdayDuration
+    ) -> TimeInterval {
         completedWorkDays(from: workDays).reduce(0) { total, workDay in
-            total + workTimeCalculator.workedTime(for: workDay)
+            total + workTimeCalculator.workedTime(for: workDay, standardDuration: standardDuration)
         }
     }
 
-    func averageWorkedTime(for workDays: [WorkDay]) -> TimeInterval {
+    func averageWorkedTime(
+        for workDays: [WorkDay],
+        standardDuration: TimeInterval = WorkBalanceDefaults.standardWorkdayDuration
+    ) -> TimeInterval {
         let completedWorkDays = completedWorkDays(from: workDays)
         guard !completedWorkDays.isEmpty else {
             return 0
         }
 
-        return totalWorkedTime(for: completedWorkDays) / Double(completedWorkDays.count)
+        return totalWorkedTime(
+            for: completedWorkDays,
+            standardDuration: standardDuration
+        ) / Double(completedWorkDays.count)
     }
 
     func averageTimeAtWork(for workDays: [WorkDay]) -> TimeInterval {
@@ -41,9 +50,8 @@ struct StatisticsCalculator {
         standardDuration: TimeInterval = WorkBalanceDefaults.standardWorkdayDuration
     ) -> TimeInterval {
         completedWorkDays(from: workDays).reduce(0) { total, workDay in
-            let workedTime = workTimeCalculator.workedTime(for: workDay)
-            return total + workTimeCalculator.dailyBalance(
-                workedTime: workedTime,
+            total + workTimeCalculator.dailyBalance(
+                for: workDay,
                 standardDuration: standardDuration
             )
         }

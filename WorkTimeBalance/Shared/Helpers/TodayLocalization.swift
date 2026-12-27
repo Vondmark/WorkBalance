@@ -2,6 +2,7 @@ import SwiftUI
 
 enum TodayLocalization {
     enum Common {
+        static let back: LocalizedStringKey = "common.back"
         static let cancel: LocalizedStringKey = "common.cancel"
         static let notSet: LocalizedStringKey = "common.notSet"
         static let save: LocalizedStringKey = "common.save"
@@ -61,12 +62,17 @@ enum TodayLocalization {
         static let title: LocalizedStringKey = "settings.title"
         static let appLanguage: LocalizedStringKey = "settings.appLanguage"
         static let appLanguageFooter: LocalizedStringKey = "settings.appLanguageFooter"
+        static let timeFormat: LocalizedStringKey = "settings.timeFormat"
+        static let timeFormatFooter: LocalizedStringKey = "settings.timeFormatFooter"
         static let standardWorkdayDuration: LocalizedStringKey = "settings.standardWorkdayDuration"
         static let standardWorkdayFooter: LocalizedStringKey = "settings.standardWorkdayFooter"
         static let defaultLunchBreakDuration: LocalizedStringKey = "settings.defaultLunchBreakDuration"
         static let defaultLunchBreakFooter: LocalizedStringKey = "settings.defaultLunchBreakFooter"
         static let confirmWorkDayDeletion: LocalizedStringKey = "settings.confirmWorkDayDeletion"
         static let confirmWorkDayDeletionFooter: LocalizedStringKey = "settings.confirmWorkDayDeletionFooter"
+        static let flexibleStart: LocalizedStringKey = "settings.flexibleStart"
+        static let flexibleDayEndTime: LocalizedStringKey = "settings.flexibleDayEndTime"
+        static let flexibleStartFooter: LocalizedStringKey = "settings.flexibleStartFooter"
 
         static func title(for language: AppLanguage) -> LocalizedStringKey {
             switch language {
@@ -95,6 +101,8 @@ enum TodayLocalization {
         static let summarySection: LocalizedStringKey = "today.section.summary"
         static let scheduleSection: LocalizedStringKey = "today.section.schedule"
         static let settingsSection: LocalizedStringKey = "today.section.settings"
+        static let flexibleDay: LocalizedStringKey = "today.flexibleDay"
+        static let flexibleDayFooter: LocalizedStringKey = "today.flexibleDayFooter"
 
         enum Edit {
             static let title: LocalizedStringKey = "today.edit.title"

@@ -93,4 +93,55 @@ struct WorkTimeCalculatorTests {
         #expect(leaveTime == nil)
     }
 
+    @Test func flexibleDayIgnoresCheckInAndHasZeroBalanceAtConfiguredEndTime() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        let day = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 15)))
+        let checkIn = try #require(calendar.date(bySettingHour: 11, minute: 0, second: 0, of: day))
+        let checkOut = try #require(calendar.date(bySettingHour: 17, minute: 15, second: 0, of: day))
+        let workDay = WorkDay(
+            day: day,
+            checkIn: checkIn,
+            checkOut: checkOut,
+            isFlexibleDay: true,
+            flexibleDayEndTime: checkOut
+        )
+
+        #expect(calculator.workedTime(for: workDay) == WorkBalanceDefaults.standardWorkdayDuration)
+        #expect(calculator.dailyBalance(for: workDay) == 0)
+    }
+
+    @Test func flexibleDayCountsEarlyDepartureAsNegativeBalance() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        let day = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 15)))
+        let checkIn = try #require(calendar.date(bySettingHour: 11, minute: 0, second: 0, of: day))
+        let checkOut = try #require(calendar.date(bySettingHour: 16, minute: 45, second: 0, of: day))
+        let expectedEndTime = try #require(calendar.date(bySettingHour: 17, minute: 15, second: 0, of: day))
+        let workDay = WorkDay(
+            day: day,
+            checkIn: checkIn,
+            checkOut: checkOut,
+            isFlexibleDay: true,
+            flexibleDayEndTime: expectedEndTime
+        )
+
+        #expect(calculator.dailyBalance(for: workDay) == -(30 * 60))
+    }
+
+    @Test func flexibleDayDoesNotAddOvertimeAfterConfiguredEndTime() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        let day = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 15)))
+        let checkIn = try #require(calendar.date(bySettingHour: 11, minute: 0, second: 0, of: day))
+        let checkOut = try #require(calendar.date(bySettingHour: 18, minute: 0, second: 0, of: day))
+        let expectedEndTime = try #require(calendar.date(bySettingHour: 17, minute: 15, second: 0, of: day))
+        let workDay = WorkDay(
+            day: day,
+            checkIn: checkIn,
+            checkOut: checkOut,
+            isFlexibleDay: true,
+            flexibleDayEndTime: expectedEndTime
+        )
+
+        #expect(calculator.dailyBalance(for: workDay) == 0)
+    }
+
 }

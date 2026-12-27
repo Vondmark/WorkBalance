@@ -345,6 +345,10 @@ private struct HistoryCalendarDayCell: View {
             return Color.accentColor.opacity(0.16)
         }
 
+        if day.row?.isFlexibleDay == true {
+            return Color.yellow.opacity(0.18)
+        }
+
         switch day.status {
         case .empty:
             return day.isToday ? Color.accentColor.opacity(0.08) : Color.clear
@@ -362,6 +366,10 @@ private struct HistoryCalendarDayCell: View {
 
         if day.isToday {
             return .accentColor
+        }
+
+        if day.row?.isFlexibleDay == true {
+            return Color.yellow.opacity(0.65)
         }
 
         switch day.status {
@@ -447,6 +455,15 @@ private struct HistoryCalendarSelectedDayView: View {
             }
 
             if let row = day.row {
+                if row.isFlexibleDay {
+                    Label(
+                        TodayLocalization.Today.flexibleDay,
+                        systemImage: "calendar.badge.clock"
+                    )
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                }
+
                 Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
                     GridRow {
                         HistoryMetricView(
@@ -634,6 +651,13 @@ private struct HistoryWorkDayEditorView: View {
             } label: {
                 Text(TodayLocalization.Today.lunchBreak)
             }
+
+            if viewModel.canEditFlexibleDay {
+                Toggle(
+                    TodayLocalization.Today.flexibleDay,
+                    isOn: $viewModel.draftIsFlexibleDay
+                )
+            }
         }
         .padding(24)
 #else
@@ -677,6 +701,17 @@ private struct HistoryWorkDayEditorView: View {
                         Text(viewModel.draftLunchBreakText)
                             .foregroundStyle(.secondary)
                     }
+                }
+            }
+
+            if viewModel.canEditFlexibleDay {
+                Section {
+                    Toggle(
+                        TodayLocalization.Today.flexibleDay,
+                        isOn: $viewModel.draftIsFlexibleDay
+                    )
+                } footer: {
+                    Text(TodayLocalization.Today.flexibleDayFooter)
                 }
             }
         }

@@ -12,6 +12,7 @@ struct HistoryWorkDayRow: Identifiable, Hashable {
     let workedTimeText: String
     let dailyBalance: TimeInterval?
     let dailyBalanceText: String?
+    let isFlexibleDay: Bool
 }
 
 struct HistoryCalendarDay: Identifiable, Hashable {
@@ -50,10 +51,16 @@ final class HistoryViewModel {
     var draftCheckIn = Date()
     var draftCheckOut = Date()
     var draftLunchBreakMinutes = Int(WorkBalanceDefaults.defaultLunchBreakDuration / 60)
+    var draftIsFlexibleDay = false
+    var draftFlexibleDayEndTime: Date?
     var lastPersistenceError: Error?
 
     var draftLunchBreakText: String {
         formattedDuration(TimeInterval(max(0, draftLunchBreakMinutes) * 60))
+    }
+
+    var canEditFlexibleDay: Bool {
+        settingsStore.flexibleStartEnabled || draftIsFlexibleDay
     }
 
     private let calendar: Calendar
@@ -151,6 +158,8 @@ final class HistoryViewModel {
         draftCheckIn = defaultManualCheckIn(for: draftDate)
         draftCheckOut = defaultManualCheckOut(for: draftDate)
         draftLunchBreakMinutes = Int(settingsStore.defaultLunchBreakDuration / 60)
+        draftIsFlexibleDay = false
+        draftFlexibleDayEndTime = configuredFlexibleDayEndTime(for: draftDate)
         editorTitle = dateFormatter.string(from: draftDate)
         isEditingWorkDay = true
     }
@@ -183,6 +192,8 @@ final class HistoryViewModel {
                 draftDate = calendar.startOfDay(for: draftDate)
                 draftCheckIn = defaultManualCheckIn(for: draftDate)
                 draftCheckOut = defaultManualCheckOut(for: draftDate)
+                draftIsFlexibleDay = false
+                draftFlexibleDayEndTime = configuredFlexibleDayEndTime(for: draftDate)
                 editorTitle = dateFormatter.string(from: draftDate)
             }
             lastPersistenceError = nil
@@ -202,7 +213,9 @@ final class HistoryViewModel {
                 for: draftDate,
                 checkIn: mergedDate(day: draftDate, time: draftCheckIn),
                 checkOut: mergedDate(day: draftDate, time: draftCheckOut),
-                lunchBreakDuration: TimeInterval(max(0, draftLunchBreakMinutes) * 60)
+                lunchBreakDuration: TimeInterval(max(0, draftLunchBreakMinutes) * 60),
+                isFlexibleDay: draftIsFlexibleDay,
+                flexibleDayEndTime: draftIsFlexibleDay ? draftFlexibleDayEndTime : nil
             )
             isEditingWorkDay = false
             loadCurrentMonth(modelContext: modelContext)
@@ -245,6 +258,8 @@ final class HistoryViewModel {
         draftDate = calendar.startOfDay(for: day)
         draftCheckIn = workDay?.checkIn ?? dayWithTime(from: now, on: draftDate)
         draftLunchBreakMinutes = Int((workDay?.lunchBreakDuration ?? settingsStore.defaultLunchBreakDuration) / 60)
+        draftIsFlexibleDay = workDay?.isFlexibleDay ?? false
+        draftFlexibleDayEndTime = workDay?.flexibleDayEndTime ?? configuredFlexibleDayEndTime(for: draftDate)
         draftCheckOut = workDay?.checkOut ?? defaultCheckOut(
             for: draftCheckIn,
             lunchBreakDuration: defaultDraftLunchBreakDuration,
@@ -256,11 +271,18 @@ final class HistoryViewModel {
 
     private func apply(workDays: [WorkDay], monthStart: Date) {
         monthTitle = monthFormatter.string(from: monthStart)
-        totalWorkedTimeText = formattedDuration(statisticsCalculator.totalWorkedTime(for: workDays))
-        averageTimeAtWorkText = formattedDuration(statisticsCalculator.averageWorkedTime(for: workDays))
+        let standardDuration = settingsStore.standardWorkdayDuration
+        totalWorkedTimeText = formattedDuration(statisticsCalculator.totalWorkedTime(
+            for: workDays,
+            standardDuration: standardDuration
+        ))
+        averageTimeAtWorkText = formattedDuration(statisticsCalculator.averageWorkedTime(
+            for: workDays,
+            standardDuration: standardDuration
+        ))
         monthlyBalance = statisticsCalculator.accumulatedBalance(
             for: workDays,
-            standardDuration: settingsStore.standardWorkdayDuration
+            standardDuration: standardDuration
         )
         monthlyBalanceText = formattedSignedDuration(monthlyBalance)
         rows = workDays.map(row)
@@ -341,13 +363,17 @@ final class HistoryViewModel {
     }
 
     private func row(for workDay: WorkDay) -> HistoryWorkDayRow {
-        let workedTime = workTimeCalculator.workedTime(for: workDay)
+        let standardDuration = settingsStore.standardWorkdayDuration
+        let workedTime = workTimeCalculator.workedTime(
+            for: workDay,
+            standardDuration: standardDuration
+        )
         let dailyBalance: TimeInterval?
         let dailyBalanceText: String?
         if workDay.checkOut != nil {
             dailyBalance = workTimeCalculator.dailyBalance(
-                workedTime: workedTime,
-                standardDuration: settingsStore.standardWorkdayDuration
+                for: workDay,
+                standardDuration: standardDuration
             )
             dailyBalanceText = dailyBalance.map(formattedSignedDuration)
         } else {
@@ -363,7 +389,8 @@ final class HistoryViewModel {
             checkOutText: formattedTime(workDay.checkOut),
             workedTimeText: formattedDuration(workedTime),
             dailyBalance: dailyBalance,
-            dailyBalanceText: dailyBalanceText
+            dailyBalanceText: dailyBalanceText,
+            isFlexibleDay: workDay.isFlexibleDay
         )
     }
 
@@ -410,6 +437,16 @@ final class HistoryViewModel {
         calendar.date(bySettingHour: 17, minute: 15, second: 0, of: calendar.startOfDay(for: day)) ?? day
     }
 
+    private func configuredFlexibleDayEndTime(for day: Date) -> Date {
+        let minutes = settingsStore.flexibleDayEndMinutes
+        return calendar.date(
+            bySettingHour: minutes / 60,
+            minute: minutes % 60,
+            second: 0,
+            of: calendar.startOfDay(for: day)
+        ) ?? day
+    }
+
     private func formattedTime(_ date: Date?) -> String? {
         guard let date else {
             return nil
@@ -447,6 +484,7 @@ final class HistoryViewModel {
         dateFormatter.locale = locale
         dayNumberFormatter.locale = locale
         timeFormatter.locale = locale
+        timeFormatter.dateFormat = settingsStore.timeFormat.dateFormat
     }
 
     private func reloadTodayWidget() {

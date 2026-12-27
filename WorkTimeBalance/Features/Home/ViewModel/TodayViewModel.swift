@@ -23,8 +23,13 @@ final class TodayViewModel {
     var draftCheckIn = Date()
     var draftCheckOut = Date()
     var isEditingExistingCheckOut = false
+    var draftIsFlexibleDay = false
+    var draftFlexibleDayEndTime: Date?
     var currentTime = Date()
     var lastPersistenceError: Error?
+    var isFlexibleDay = false
+    var isFlexibleStartEnabled = false
+    var flexibleDayEndTime: Date?
 
     private let calculator: WorkTimeCalculator
     private let statisticsCalculator: StatisticsCalculator
@@ -148,6 +153,18 @@ final class TodayViewModel {
         formattedDuration(standardWorkdayDuration)
     }
 
+    var canUseFlexibleDay: Bool {
+        (isFlexibleStartEnabled || isFlexibleDay) && checkIn != nil
+    }
+
+    var flexibleDayEndTimeText: String? {
+        formattedTime(flexibleDayEndTime)
+    }
+
+    var canEditFlexibleDay: Bool {
+        isFlexibleStartEnabled || isFlexibleDay
+    }
+
     func loadToday(modelContext: ModelContext) {
         do {
             refreshSettings()
@@ -209,12 +226,34 @@ final class TodayViewModel {
         }
     }
 
+    func setFlexibleDay(_ isEnabled: Bool, modelContext: ModelContext) {
+        do {
+            refreshSettings()
+            let service = makeWorkDayService(modelContext: modelContext)
+            let endTime = isEnabled ? configuredFlexibleDayEndTime(for: dateProvider()) : nil
+            let workDay = try service.setFlexibleDay(
+                isEnabled,
+                endTime: endTime,
+                for: dateProvider()
+            )
+            apply(workDay)
+            currentMonthlyBalance = try monthlyBalance(modelContext: modelContext)
+            refreshCurrentTime()
+            reloadTodayWidget()
+            lastPersistenceError = nil
+        } catch {
+            lastPersistenceError = error
+        }
+    }
+
     func beginEditingToday() {
         refreshSettings()
         let now = dateProvider()
         draftCheckIn = checkIn ?? now
         isEditingExistingCheckOut = checkOut != nil
         draftCheckOut = checkOut ?? defaultCheckOut(for: draftCheckIn, fallback: now)
+        draftIsFlexibleDay = isFlexibleDay
+        draftFlexibleDayEndTime = flexibleDayEndTime ?? configuredFlexibleDayEndTime(for: now)
         isEditingToday = true
     }
 
@@ -229,7 +268,9 @@ final class TodayViewModel {
             let workDay = try service.updateWorkDay(
                 for: dateProvider(),
                 checkIn: draftCheckIn,
-                checkOut: isEditingExistingCheckOut ? draftCheckOut : nil
+                checkOut: isEditingExistingCheckOut ? draftCheckOut : nil,
+                isFlexibleDay: draftIsFlexibleDay,
+                flexibleDayEndTime: draftIsFlexibleDay ? draftFlexibleDayEndTime : nil
             )
             apply(workDay)
             currentMonthlyBalance = try monthlyBalance(modelContext: modelContext)
@@ -262,6 +303,8 @@ final class TodayViewModel {
         checkIn = workDay?.checkIn
         checkOut = workDay?.checkOut
         lunchBreakDuration = workDay?.lunchBreakDuration ?? settingsStore.defaultLunchBreakDuration
+        isFlexibleDay = workDay?.isFlexibleDay ?? false
+        flexibleDayEndTime = workDay?.flexibleDayEndTime
     }
 
     private func makeWorkDayService(modelContext: ModelContext) -> WorkDayService {
@@ -288,6 +331,7 @@ final class TodayViewModel {
 
     private func refreshSettings() {
         standardWorkdayDuration = settingsStore.standardWorkdayDuration
+        isFlexibleStartEnabled = settingsStore.flexibleStartEnabled
         if checkIn == nil && checkOut == nil {
             lunchBreakDuration = settingsStore.defaultLunchBreakDuration
         }
@@ -300,10 +344,11 @@ final class TodayViewModel {
         calendar.locale = locale
         durationFormatter.calendar = calendar
         timeFormatter.locale = locale
+        timeFormatter.dateFormat = settingsStore.timeFormat.dateFormat
     }
 
     private func defaultCheckOut(for checkIn: Date?, fallback: Date) -> Date {
-        calculator.recommendedLeaveTime(
+        return calculator.recommendedLeaveTime(
             checkIn: checkIn,
             lunchBreakDuration: lunchBreakDuration,
             standardDuration: standardWorkdayDuration
@@ -311,6 +356,12 @@ final class TodayViewModel {
     }
 
     private var workedTime: TimeInterval {
+        if isFlexibleDay, let flexibleDayEndTime {
+            let referenceTime = checkOut ?? currentTime
+            let earlyDeparture = min(0, referenceTime.timeIntervalSince(flexibleDayEndTime))
+            return max(0, standardWorkdayDuration + earlyDeparture)
+        }
+
         if checkOut == nil {
             return calculator.activeWorkedTime(
                 checkIn: checkIn,
@@ -331,6 +382,10 @@ final class TodayViewModel {
     }
 
     private var remainingTime: TimeInterval {
+        if isFlexibleDay, checkOut == nil, let flexibleDayEndTime {
+            return max(0, flexibleDayEndTime.timeIntervalSince(currentTime))
+        }
+
         if checkOut == nil {
             return calculator.activeRemainingTime(
                 checkIn: checkIn,
@@ -347,7 +402,11 @@ final class TodayViewModel {
     }
 
     private var recommendedLeaveTime: Date? {
-        calculator.recommendedLeaveTime(
+        if isFlexibleDay {
+            return flexibleDayEndTime
+        }
+
+        return calculator.recommendedLeaveTime(
             checkIn: checkIn,
             lunchBreakDuration: lunchBreakDuration,
             standardDuration: standardWorkdayDuration
@@ -355,7 +414,11 @@ final class TodayViewModel {
     }
 
     private var balanceAdjustedLeaveTime: Date? {
-        calculator.balanceAdjustedLeaveTime(
+        guard !isFlexibleDay else {
+            return nil
+        }
+
+        return calculator.balanceAdjustedLeaveTime(
             checkIn: checkIn,
             monthlyBalance: currentMonthlyBalance,
             lunchBreakDuration: lunchBreakDuration,
@@ -390,5 +453,15 @@ final class TodayViewModel {
 
     private func reloadTodayWidget() {
         WidgetCenter.shared.reloadTimelines(ofKind: WorkBalanceWidgetKind.today)
+    }
+
+    private func configuredFlexibleDayEndTime(for date: Date) -> Date {
+        let minutes = settingsStore.flexibleDayEndMinutes
+        return calendar.date(
+            bySettingHour: minutes / 60,
+            minute: minutes % 60,
+            second: 0,
+            of: calendar.startOfDay(for: date)
+        ) ?? date
     }
 }

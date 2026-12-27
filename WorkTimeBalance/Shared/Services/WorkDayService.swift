@@ -64,17 +64,39 @@ final class WorkDayService {
         return workDay
     }
 
+    func setFlexibleDay(
+        _ isFlexibleDay: Bool,
+        endTime: Date?,
+        for date: Date
+    ) throws -> WorkDay? {
+        guard let workDay = try repository.workDay(for: date), workDay.checkIn != nil else {
+            return nil
+        }
+
+        workDay.isFlexibleDay = isFlexibleDay
+        workDay.flexibleDayEndTime = isFlexibleDay ? endTime : nil
+        workDay.updatedAt = Date.now
+        try repository.save()
+        return workDay
+    }
+
     func updateWorkDay(
         for date: Date,
         checkIn: Date?,
         checkOut: Date?,
-        lunchBreakDuration: TimeInterval? = nil
+        lunchBreakDuration: TimeInterval? = nil,
+        isFlexibleDay: Bool? = nil,
+        flexibleDayEndTime: Date? = nil
     ) throws -> WorkDay {
         let workDay = try workDay(for: date)
         workDay.checkIn = checkIn
         workDay.checkOut = normalizedCheckOut(checkIn: checkIn, checkOut: checkOut)
         if let lunchBreakDuration {
             workDay.lunchBreakDuration = lunchBreakDuration
+        }
+        if let isFlexibleDay {
+            workDay.isFlexibleDay = isFlexibleDay
+            workDay.flexibleDayEndTime = isFlexibleDay ? flexibleDayEndTime : nil
         }
         workDay.updatedAt = Date.now
         try repository.save()

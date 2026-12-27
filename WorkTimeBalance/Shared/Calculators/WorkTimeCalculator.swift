@@ -14,8 +14,18 @@ struct WorkTimeCalculator {
         return max(0, grossDuration - lunchBreakDuration)
     }
 
-    func workedTime(for workDay: WorkDay) -> TimeInterval {
-        workedTime(
+    func workedTime(
+        for workDay: WorkDay,
+        standardDuration: TimeInterval = WorkBalanceDefaults.standardWorkdayDuration
+    ) -> TimeInterval {
+        if workDay.isFlexibleDay,
+           let checkOut = workDay.checkOut,
+           let flexibleDayEndTime = workDay.flexibleDayEndTime {
+            let earlyDeparture = min(0, checkOut.timeIntervalSince(flexibleDayEndTime))
+            return max(0, standardDuration + earlyDeparture)
+        }
+
+        return workedTime(
             checkIn: workDay.checkIn,
             checkOut: workDay.checkOut,
             lunchBreakDuration: workDay.lunchBreakDuration
@@ -105,5 +115,15 @@ struct WorkTimeCalculator {
         standardDuration: TimeInterval = WorkBalanceDefaults.standardWorkdayDuration
     ) -> TimeInterval {
         workedTime - standardDuration
+    }
+
+    func dailyBalance(
+        for workDay: WorkDay,
+        standardDuration: TimeInterval = WorkBalanceDefaults.standardWorkdayDuration
+    ) -> TimeInterval {
+        dailyBalance(
+            workedTime: workedTime(for: workDay, standardDuration: standardDuration),
+            standardDuration: standardDuration
+        )
     }
 }

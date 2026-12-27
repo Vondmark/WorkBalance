@@ -10,7 +10,10 @@ struct AppSettingsStoreTests {
         #expect(store.standardWorkdayDuration == WorkBalanceDefaults.standardWorkdayDuration)
         #expect(store.defaultLunchBreakDuration == WorkBalanceDefaults.defaultLunchBreakDuration)
         #expect(store.appLanguage == .system)
+        #expect(store.timeFormat == .twentyFourHour)
         #expect(store.confirmsWorkDayDeletion)
+        #expect(!store.flexibleStartEnabled)
+        #expect(store.flexibleDayEndMinutes == (17 * 60) + 15)
     }
 
     @Test func allowsZeroLunchBreak() throws {
@@ -50,6 +53,26 @@ struct AppSettingsStoreTests {
         store.setConfirmsWorkDayDeletion(false)
 
         #expect(!store.confirmsWorkDayDeletion)
+    }
+
+    @Test func savesTimeFormat() throws {
+        let userDefaults = try makeUserDefaults()
+        let store = AppSettingsStore(userDefaults: userDefaults)
+
+        store.setTimeFormat(.twelveHour)
+
+        #expect(store.timeFormat == .twelveHour)
+    }
+
+    @Test func savesFlexibleStartSettings() throws {
+        let userDefaults = try makeUserDefaults()
+        let store = AppSettingsStore(userDefaults: userDefaults)
+
+        store.setFlexibleStartEnabled(true)
+        store.setFlexibleDayEndMinutes((16 * 60) + 45)
+
+        #expect(store.flexibleStartEnabled)
+        #expect(store.flexibleDayEndMinutes == (16 * 60) + 45)
     }
 
     private func makeUserDefaults() throws -> UserDefaults {

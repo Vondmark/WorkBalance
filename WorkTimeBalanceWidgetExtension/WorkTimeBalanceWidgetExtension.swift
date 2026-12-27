@@ -52,10 +52,28 @@ struct WorkBalanceWidgetEntry: TimelineEntry {
     }
 }
 
-enum WorkBalanceWidgetStatus: String {
-    case checkIn = "widget.status.checkIn"
-    case atWork = "widget.status.atWork"
-    case leftWork = "widget.status.leftWork"
+enum WorkBalanceWidgetStatus {
+    case checkIn
+    case atWork
+    case leftWork
+
+    init(workDay: WorkDay?) {
+        if workDay?.checkOut != nil {
+            self = .leftWork
+        } else if workDay?.checkIn != nil {
+            self = .atWork
+        } else {
+            self = .checkIn
+        }
+    }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .checkIn: "widget.status.checkIn"
+        case .atWork: "widget.status.atWork"
+        case .leftWork: "widget.status.leftWork"
+        }
+    }
 }
 
 struct WorkBalanceWidgetSnapshot {
@@ -84,7 +102,7 @@ private struct SmallWorkBalanceWidgetView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: verticalSpacing) {
-            Text(LocalizedStringKey(entry.snapshot.status.rawValue))
+            Text(entry.snapshot.status.title)
                 .font(titleFont)
                 .lineLimit(2)
                 .minimumScaleFactor(0.68)
@@ -185,7 +203,13 @@ private struct WidgetActions: View {
 
     private func actionLabel(_ title: LocalizedStringKey, systemImage: String, prominent: Bool) -> some View {
         let small = family == .systemSmall
-        let minimumHeight: CGFloat = small ? (prominent ? 48 : 40) : (prominent ? 76 : 44)
+        let fixedWidth: CGFloat? = small && !prominent ? 40 : nil
+        let minimumHeight: CGFloat
+        if small {
+            minimumHeight = prominent ? 48 : 40
+        } else {
+            minimumHeight = prominent ? 76 : 44
+        }
         let shape = RoundedRectangle(cornerRadius: small ? minimumHeight / 2 : 16, style: .continuous)
         return Group {
             if small {
@@ -199,8 +223,8 @@ private struct WidgetActions: View {
         }
         .font(.caption.weight(.semibold))
         .foregroundStyle(prominent ? Color.white : Color.accentColor)
-        .frame(width: small && !prominent ? 40 : nil)
-        .frame(maxWidth: small && !prominent ? nil : .infinity, minHeight: minimumHeight)
+        .frame(maxWidth: .infinity, minHeight: minimumHeight)
+        .frame(width: fixedWidth)
         .background(prominent ? Color.accentColor : Color.accentColor.opacity(0.14), in: shape)
         .contentShape(shape)
     }
@@ -212,7 +236,7 @@ private struct MediumWorkBalanceWidgetView: View {
     var body: some View {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 12) {
-                Text(LocalizedStringKey(entry.snapshot.status.rawValue))
+                Text(entry.snapshot.status.title)
                     .font(.title2.weight(.semibold))
                     .lineLimit(2)
                     .minimumScaleFactor(0.78)
@@ -296,7 +320,7 @@ private struct WorkBalanceWidgetSnapshotLoader {
             let workDays = try currentMonthWorkDays(for: date, repository: repository)
 
             return WorkBalanceWidgetSnapshot(
-                status: status(for: workDay),
+                status: WorkBalanceWidgetStatus(workDay: workDay),
                 monthlyBalanceText: formattedSignedDuration(statisticsCalculator.accumulatedBalance(
                     for: workDays,
                     standardDuration: settingsStore.standardWorkdayDuration
@@ -320,18 +344,6 @@ private struct WorkBalanceWidgetSnapshotLoader {
         }
 
         return try repository.workDays(from: monthInterval.start, to: monthInterval.end)
-    }
-
-    private func status(for workDay: WorkDay?) -> WorkBalanceWidgetStatus {
-        if workDay?.checkOut != nil {
-            return .leftWork
-        }
-
-        if workDay?.checkIn != nil {
-            return .atWork
-        }
-
-        return .checkIn
     }
 
     private func recommendedLeaveTimeText(for workDay: WorkDay?) -> String? {

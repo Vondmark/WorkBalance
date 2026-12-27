@@ -46,11 +46,7 @@ struct ContentView: View {
                 onWorkDayChanged: refreshWorkDays
             )
             .tabItem {
-                Label {
-                    Text(TodayLocalization.Today.title)
-                } icon: {
-                    Image(systemName: "clock")
-                }
+                Label(TodayLocalization.Today.title, systemImage: "clock")
             }
             .tag(WorkBalanceTab.today)
 
@@ -59,11 +55,7 @@ struct ContentView: View {
                 onWorkDaysChanged: refreshWorkDays
             )
             .tabItem {
-                Label {
-                    Text(TodayLocalization.History.title)
-                } icon: {
-                    Image(systemName: "calendar")
-                }
+                Label(TodayLocalization.History.title, systemImage: "calendar")
             }
             .tag(WorkBalanceTab.history)
 
@@ -71,14 +63,10 @@ struct ContentView: View {
                 onAppLanguageChanged: updateAppLanguage,
                 onTimeFormatChanged: updateTimeFormat
             )
-                .tabItem {
-                    Label {
-                        Text(TodayLocalization.Settings.title)
-                    } icon: {
-                        Image(systemName: "gearshape")
-                    }
-                }
-                .tag(WorkBalanceTab.settings)
+            .tabItem {
+                Label(TodayLocalization.Settings.title, systemImage: "gearshape")
+            }
+            .tag(WorkBalanceTab.settings)
         }
         .modifier(WorkBalanceTabNavigation())
         .environment(\.locale, timeFormat.locale(overriding: appLanguage.locale ?? .current))

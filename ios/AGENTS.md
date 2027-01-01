@@ -333,3 +333,17 @@ After implementing a feature:
 Goal
 
 The goal of this project is not only to build a working application but also to keep it aligned with modern Apple development practices, making it maintainable, testable and easy to evolve over time.
+
+## Repository layout and verification
+
+Open `ios/WorkTimeBalance.xcodeproj` from the repository root.
+Keep the app, widget extension, entitlements and test targets together under `ios/`.
+Preserve shared schemes and verify the widget is embedded when changing targets.
+
+From the repository root, build with
+
+```sh
+xcodebuild -project ios/WorkTimeBalance.xcodeproj -scheme WorkTimeBalance -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+```
+
+For logic changes, run WorkTimeBalanceTests on an installed iOS simulator.

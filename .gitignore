@@ -1,0 +1,29 @@
+# macOS
+.DS_Store
+
+# Xcode and SwiftPM
+xcuserdata/
+*.xcuserstate
+DerivedData/
+*.xcarchive
+*.xcresult
+*.ipa
+/ios/.build/
+/ios/build/
+/ios/.swiftpm/
+
+# Android Studio and Gradle
+.idea/
+*.iml
+/android/**/.gradle/
+/android/**/.kotlin/
+/android/**/build/
+/android/**/local.properties
+/android/**/.cxx/
+/android/**/.externalNativeBuild/
+/android/captures/
+/android/**/*.apk
+/android/**/*.aab
+/android/**/*.jks
+/android/**/*.keystore
+/android/**/keystore.properties

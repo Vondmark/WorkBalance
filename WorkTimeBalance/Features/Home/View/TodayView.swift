@@ -334,13 +334,11 @@ private struct TodayEditSheet: View {
 
                 if viewModel.canDeleteToday {
                     Section {
-                        Button(role: .destructive) {
+                        DeleteWorkDayButton {
                             viewModel.deleteToday(modelContext: modelContext)
                             if viewModel.lastPersistenceError == nil {
                                 onSaved()
                             }
-                        } label: {
-                            Text(TodayLocalization.Today.Edit.deleteDay)
                         }
                     }
                 }

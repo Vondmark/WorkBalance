@@ -30,7 +30,7 @@ struct HistoryView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var viewModel = HistoryViewModel()
     @State private var displayMode = HistoryDisplayMode.calendar
-    @State private var pendingDeleteOffsets: IndexSet?
+    @State private var pendingDeleteDays: [Date] = []
     @State private var skipsFutureDeleteConfirmations = false
     @State private var isShowingBulkMissingWorkDays = false
 
@@ -136,8 +136,11 @@ struct HistoryView: View {
                         HistoryWorkDayRowView(row: row)
                     }
                     .buttonStyle(.plain)
+                    .workDayMenu(for: row, onDelete: requestDelete)
                 }
-                .onDelete(perform: requestDelete)
+                .onDelete { offsets in
+                    requestDelete(offsets.map { viewModel.rows[$0].day })
+                }
             }
         } header: {
             Text(TodayLocalization.History.workdaysSection)
@@ -161,7 +164,8 @@ struct HistoryView: View {
                 weekdaySymbols: viewModel.weekdaySymbols,
                 leadingBlankDays: viewModel.calendarLeadingBlankDays,
                 days: viewModel.calendarDays,
-                selectedDay: viewModel.selectedCalendarDay?.day
+                selectedDay: viewModel.selectedCalendarDay?.day,
+                onDelete: requestDelete
             ) { day in
                 viewModel.selectCalendarDay(day)
             }
@@ -171,6 +175,8 @@ struct HistoryView: View {
                 HistoryCalendarSelectedDayView(day: selectedCalendarDay) {
                     viewModel.beginEditingSelectedCalendarDay(modelContext: modelContext)
                 }
+                .contentShape(Rectangle())
+                .workDayMenu(for: selectedCalendarDay.row, onDelete: requestDelete)
                 .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 12, trailing: 16))
             }
         } header: {
@@ -180,7 +186,7 @@ struct HistoryView: View {
 
     private var deleteConfirmationBinding: Binding<Bool> {
         Binding(
-            get: { pendingDeleteOffsets != nil },
+            get: { !pendingDeleteDays.isEmpty },
             set: { isPresented in
                 if !isPresented {
                     cancelPendingDelete()
@@ -189,23 +195,23 @@ struct HistoryView: View {
         )
     }
 
-    private func requestDelete(at offsets: IndexSet) {
+    private func requestDelete(_ days: [Date]) {
         guard settingsStore.confirmsWorkDayDeletion else {
-            deleteWorkDays(at: offsets)
+            deleteWorkDays(days)
             return
         }
 
         skipsFutureDeleteConfirmations = false
-        pendingDeleteOffsets = offsets
+        pendingDeleteDays = days
     }
 
     private func cancelPendingDelete() {
-        pendingDeleteOffsets = nil
+        pendingDeleteDays = []
         skipsFutureDeleteConfirmations = false
     }
 
     private func confirmPendingDelete() {
-        guard let pendingDeleteOffsets else {
+        guard !pendingDeleteDays.isEmpty else {
             return
         }
 
@@ -213,13 +219,12 @@ struct HistoryView: View {
             settingsStore.setConfirmsWorkDayDeletion(false)
         }
 
-        deleteWorkDays(at: pendingDeleteOffsets)
-        self.pendingDeleteOffsets = nil
-        skipsFutureDeleteConfirmations = false
+        deleteWorkDays(pendingDeleteDays)
+        cancelPendingDelete()
     }
 
-    private func deleteWorkDays(at offsets: IndexSet) {
-        if viewModel.deleteWorkDays(at: offsets, modelContext: modelContext) {
+    private func deleteWorkDays(_ days: [Date]) {
+        if viewModel.deleteWorkDays(days, modelContext: modelContext) {
             onWorkDaysChanged()
         }
     }
@@ -259,11 +264,26 @@ struct HistoryView: View {
     }
 }
 
+private extension View {
+    func workDayMenu(for row: HistoryWorkDayRow?, onDelete: @escaping ([Date]) -> Void) -> some View {
+        contextMenu {
+            if let row {
+                Button(role: .destructive) {
+                    onDelete([row.day])
+                } label: {
+                    Label(TodayLocalization.Today.Edit.deleteDay, systemImage: "trash")
+                }
+            }
+        }
+    }
+}
+
 private struct HistoryCalendarView: View {
     let weekdaySymbols: [String]
     let leadingBlankDays: Int
     let days: [HistoryCalendarDay]
     let selectedDay: Date?
+    let onDelete: ([Date]) -> Void
     let onSelectDay: (Date) -> Void
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 7)
@@ -295,6 +315,7 @@ private struct HistoryCalendarView: View {
                         HistoryCalendarDayCell(day: day, isSelected: selectedDay == day.day)
                     }
                     .buttonStyle(.plain)
+                    .workDayMenu(for: day.row, onDelete: onDelete)
                 }
             }
         }
@@ -529,6 +550,38 @@ private struct HistoryCalendarSelectedDayView: View {
     }
 }
 
+struct DeleteWorkDayButton: View {
+    let onDelete: () -> Void
+    @State private var showsConfirmation = false
+    @State private var skipNextTime = false
+    private let settings = AppSettingsStore()
+
+    var body: some View {
+        Button(role: .destructive) {
+            if settings.confirmsWorkDayDeletion {
+                skipNextTime = false
+                showsConfirmation = true
+            } else {
+                onDelete()
+            }
+        } label: {
+            Text(TodayLocalization.Today.Edit.deleteDay)
+        }
+        .sheet(isPresented: $showsConfirmation) {
+            HistoryDeleteConfirmationView(
+                skipsFutureConfirmations: $skipNextTime,
+                onCancel: { showsConfirmation = false },
+                onDelete: {
+                    if skipNextTime {
+                        settings.setConfirmsWorkDayDeletion(false)
+                    }
+                    onDelete()
+                }
+            )
+        }
+    }
+}
+
 private struct HistoryDeleteConfirmationView: View {
     @Environment(\.dismiss) private var dismiss
     @Binding var skipsFutureConfirmations: Bool
@@ -616,6 +669,14 @@ private struct HistoryWorkDayEditorView: View {
         .workBalanceEditorSheetFrame()
     }
 
+    private var deleteButton: some View {
+        DeleteWorkDayButton {
+            if viewModel.deleteEditedDay(modelContext: modelContext) {
+                onSaved()
+            }
+        }
+    }
+
     @ViewBuilder
     private var editorContent: some View {
 #if os(macOS)
@@ -657,6 +718,10 @@ private struct HistoryWorkDayEditorView: View {
                     TodayLocalization.Today.flexibleDay,
                     isOn: $viewModel.draftIsFlexibleDay
                 )
+            }
+
+            if viewModel.canDeleteEditedDay {
+                deleteButton
             }
         }
         .padding(24)
@@ -712,6 +777,12 @@ private struct HistoryWorkDayEditorView: View {
                     )
                 } footer: {
                     Text(TodayLocalization.Today.flexibleDayFooter)
+                }
+            }
+
+            if viewModel.canDeleteEditedDay {
+                Section {
+                    deleteButton
                 }
             }
         }

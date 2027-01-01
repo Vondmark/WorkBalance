@@ -45,6 +45,10 @@ final class HistoryViewModel {
     var calendarLeadingBlankDays = 0
     var weekdaySymbols: [String] = []
     var isEditingWorkDay = false
+    private var editedDay: Date?
+    var canDeleteEditedDay: Bool {
+        editedDay != nil
+    }
     var canEditDate = false
     var editorTitle = ""
     var draftDate = Date()
@@ -153,6 +157,7 @@ final class HistoryViewModel {
     }
 
     func beginAddingWorkDay() {
+        editedDay = nil
         canEditDate = true
         draftDate = calendar.startOfDay(for: dateProvider())
         draftCheckIn = defaultManualCheckIn(for: draftDate)
@@ -184,6 +189,7 @@ final class HistoryViewModel {
             return
         }
 
+        editedDay = nil
         do {
             let repository = WorkDayRepository(modelContext: modelContext, calendar: calendar)
             if let existingWorkDay = try repository.workDay(for: draftDate) {
@@ -226,11 +232,22 @@ final class HistoryViewModel {
         }
     }
 
-    func deleteWorkDays(at offsets: IndexSet, modelContext: ModelContext) -> Bool {
+    func deleteEditedDay(modelContext: ModelContext) -> Bool {
+        guard isEditingWorkDay, let editedDay,
+              calendar.isDate(editedDay, inSameDayAs: draftDate),
+              deleteWorkDays([editedDay], modelContext: modelContext) else {
+            return false
+        }
+        self.editedDay = nil
+        isEditingWorkDay = false
+        return true
+    }
+
+    func deleteWorkDays(_ days: [Date], modelContext: ModelContext) -> Bool {
         do {
             let service = makeWorkDayService(modelContext: modelContext)
-            for offset in offsets {
-                try service.deleteWorkDay(for: rows[offset].day)
+            for day in days {
+                try service.deleteWorkDay(for: day)
             }
             loadCurrentMonth(modelContext: modelContext)
             reloadTodayWidget()
@@ -252,6 +269,7 @@ final class HistoryViewModel {
     }
 
     private func configureEditor(for workDay: WorkDay?, fallbackDate: Date, canEditDate: Bool) {
+        editedDay = workDay?.day
         let now = dateProvider()
         let day = workDay?.day ?? fallbackDate
         self.canEditDate = canEditDate

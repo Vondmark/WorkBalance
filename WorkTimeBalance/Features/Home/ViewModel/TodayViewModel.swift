@@ -126,8 +126,11 @@ final class TodayViewModel {
         checkOut != nil
     }
 
+    private var loadedDay: Date?
+    private var editedDay: Date?
+
     var canDeleteToday: Bool {
-        checkIn != nil
+        editedDay != nil
     }
 
     var primaryAction: TodayPrimaryAction? {
@@ -247,6 +250,7 @@ final class TodayViewModel {
     }
 
     func beginEditingToday() {
+        editedDay = loadedDay
         refreshSettings()
         let now = dateProvider()
         draftCheckIn = checkIn ?? now
@@ -284,22 +288,21 @@ final class TodayViewModel {
     }
 
     func deleteToday(modelContext: ModelContext) {
+        guard isEditingToday, let editedDay else { return }
         do {
-            refreshSettings()
             let service = makeWorkDayService(modelContext: modelContext)
-            try service.deleteWorkDay(for: dateProvider())
-            apply(nil)
-            currentMonthlyBalance = try monthlyBalance(modelContext: modelContext)
-            refreshCurrentTime()
+            try service.deleteWorkDay(for: editedDay)
+            self.editedDay = nil
+            loadToday(modelContext: modelContext)
             reloadTodayWidget()
             isEditingToday = false
-            lastPersistenceError = nil
         } catch {
             lastPersistenceError = error
         }
     }
 
     private func apply(_ workDay: WorkDay?) {
+        loadedDay = workDay?.day
         checkIn = workDay?.checkIn
         checkOut = workDay?.checkOut
         lunchBreakDuration = workDay?.lunchBreakDuration ?? settingsStore.defaultLunchBreakDuration
